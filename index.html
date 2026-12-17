@@ -119,6 +119,9 @@
   <aside class="right">
     <h2 style="margin-top:0" id="chTitle">PicoScope 4824A · 8 通道（即時）</h2>
     <div id="channels"></div>
+    <h2 id="trendTitle">趨勢（開啟網頁後，最近 30 分鐘）</h2>
+    <canvas id="trend" width="520" height="230" style="width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px"></canvas>
+    <p class="note" style="margin-top:6px">藍線：振動 X（g）；紅線：異常分數（虛線為門檻）。網頁只保存開啟後收到的資料，重新整理會清空。</p>
     <p class="note" id="chNote">即時模式：網頁直接以 MQTT（WebSocket）訂閱 gearbox/+/feature，數值為筆電 DAQ5_hmi.py 每次擷取 1 秒算出的結果，已換算成 g、dB、N·m、rpm，與現場人機介面相同。A＝麥克風，B／C／D＝X／Y／Z 軸加速規；G、H 雷射位移感測器尚未裝上機台。</p>
   </aside>
 </div>
@@ -935,6 +938,35 @@ function showLive(p){
     rpm: stopped ? '0 rpm' : rpm + ' rpm', x: g('x').toFixed(3) + ' g', z: g('z').toFixed(3) + ' g', a: spl.toFixed(1) + ' dB',
     foot: '更新 ' + hhmm + '　seq ' + p.seq + '　' + (p.device || '')});
 }
+const HIST = [];
+function pushTrend(p){
+  const v = p.vib_rms || {};
+  HIST.push({t: Date.now(), vx: (v.x || 0) / 0.100, sc: ('anomaly_score' in p) ? p.anomaly_score : null, th: p.anomaly_th || null});
+  while (HIST.length && Date.now() - HIST[0].t > 30 * 60 * 1000) HIST.shift();
+  drawTrend();
+}
+function drawTrend(){
+  const cv = document.getElementById('trend'); if (!cv) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, L = 40, R = 40, T = 12, B = 26;
+  c.clearRect(0, 0, W, H); c.font = '12px "Noto Sans TC", sans-serif';
+  if (HIST.length < 2){ c.fillStyle = '#5E6873'; c.fillText('等待即時資料…', L, H / 2); return; }
+  const t0 = HIST[0].t, t1 = HIST[HIST.length - 1].t, X = t => L + (t - t0) / Math.max(t1 - t0, 1) * (W - L - R);
+  const vmax = Math.max(...HIST.map(h => h.vx), 1e-3) * 1.2;
+  const scs = HIST.filter(h => h.sc !== null), th = scs.length ? scs[scs.length - 1].th : null;
+  const smax = Math.max(...scs.map(h => h.sc), th || 0, 1) * 1.2;
+  c.strokeStyle = '#E3E5E0'; c.lineWidth = 1;
+  for (let i = 0; i <= 4; i++){ const y = T + i * (H - T - B) / 4; c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke(); }
+  const line = (key, max, col) => { c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); let st = false;
+    HIST.forEach(h => { if (h[key] === null) { st = false; return; } const x = X(h.t), y = T + (1 - h[key] / max) * (H - T - B); st ? c.lineTo(x, y) : c.moveTo(x, y); st = true; }); c.stroke(); };
+  line('vx', vmax, '#2B6CB0');
+  if (scs.length){ line('sc', smax, '#C0392B');
+    if (th){ const y = T + (1 - th / smax) * (H - T - B); c.setLineDash([5, 4]); c.strokeStyle = '#C0392B'; c.lineWidth = 1; c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke(); c.setLineDash([]); } }
+  c.fillStyle = '#2B6CB0'; c.textAlign = 'right'; c.fillText(vmax.toFixed(2) + ' g', L - 4, T + 10); c.fillText('0', L - 4, H - B);
+  if (scs.length){ c.fillStyle = '#C0392B'; c.textAlign = 'left'; c.fillText(smax.toFixed(1), W - R + 4, T + 10); c.fillText('0', W - R + 4, H - B); }
+  c.fillStyle = '#5E6873'; c.textAlign = 'left';
+  const fmt = t => new Date(t).toLocaleTimeString('zh-TW', {hour12:false, hour:'2-digit', minute:'2-digit'});
+  c.fillText(fmt(t0), L, H - 8); c.textAlign = 'right'; c.fillText(fmt(t1), W - R, H - 8); c.textAlign = 'left';
+}
 function liveTick(){
   if (mode !== 'live') return;
   if (!mqttOk){ return; }
@@ -955,7 +987,7 @@ try { if (window.mqtt && !/claude/.test(location.hostname)){
   cli.on('message', (topic, msg) => {
     let p; try { p = JSON.parse(msg.toString()); } catch (e) { return; }
     if (!('speed_v' in p)) return;                    // 只接受 DAQ 程式的封包
-    live = p; liveAt = Date.now();
+    live = p; liveAt = Date.now(); pushTrend(p);
     if (mode === 'live'){ showLive(p); liveTick(); }
   });
   mqttReady = true;
@@ -1020,7 +1052,8 @@ setInterval(() => { try { simulate(performance.now()); } catch (e) {} }, 150);
 if (window.ResizeObserver){ const stageRO = new ResizeObserver(resize); stageRO.observe(stage); }
 applyState();
 setMode(mqttReady ? 'live' : 'sim');
-window.twin = {goView, setMode, injectLive: p => { live = p; liveAt = Date.now(); mqttOk = true; if (mode === 'live'){ showLive(p); liveTick(); } }};
+drawTrend();
+window.twin = {goView, setMode, injectLive: p => { live = p; liveAt = Date.now(); mqttOk = true; pushTrend(p); if (mode === 'live'){ showLive(p); liveTick(); } }};
 requestAnimationFrame(loop);
 })();
 </script>
