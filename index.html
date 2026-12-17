@@ -995,7 +995,7 @@ function liveTick(){
   const age = (Date.now() - liveAt) / 1000;
   const t = new Date(liveAt).toLocaleTimeString('zh-TW', {hour12:false});
   if (age > 35) setConn('warn', '超過 ' + Math.round(age) + ' 秒沒有新資料（最後 ' + t + '）：邊緣端可能已停止。');
-  else setConn('ok', '● 即時連線中　最後更新 ' + t + '（seq ' + live.seq + '，' + Math.round(age) + ' 秒前）');
+  else setConn('ok', (live.replay ? '● 回放 12/16 實測資料　' : '● 即時連線中　') + '最後更新 ' + t + '（seq ' + live.seq + '，' + Math.round(age) + ' 秒前）');
 }
 setInterval(liveTick, 1000);
 let mqttReady = false;
