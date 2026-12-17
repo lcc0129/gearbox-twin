@@ -126,8 +126,10 @@
   </aside>
 </div>
 
+<script>if (/claude/.test(location.hostname)) window.CAD_BLOB = '/_blob/a64a247342d42bcd10c628a0412ac056';</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
 <script>
 (function(){
@@ -690,7 +692,7 @@ const INFO = {
   motor:{n:'交流伺服馬達', d:'台達 ECM-B3M-C20807SS1，750 W、額定 3000 r/min、2.4 N·m。整個平台的動力來源。', t:'運轉條件：轉速'},
   drive:{n:'伺服驅動器', d:'台達 ASD-B3-0721-L（750 W），控制馬達轉速。旁邊是 24 V 電源供應器。', t:'控制端'},
   g1:{n:'減速機（利明 SHA-12）', d:'減速比 1/20，先把馬達轉速降下來，模擬風機低速端。', t:'輸出轉速 = 馬達 × 1/20'},
-  g2:{n:'增速齒輪箱（故障樣本位置）', d:'同軸式兩段增速：輸入軸 46T → 中間軸（ISG：38T＋30T）→ 輸出軸 9T（HSG），輸入、輸出軸在同一中心線，輸出軸由兩顆 HSB 軸承支撐。齒數依照片估計，總增速約 4 倍（論文寫 20.5，待核對）。勾選「透視」看內部。', t:'輸出轉速 ≈ 馬達 × 1/20 × 20.5'},
+  g2:{n:'增速齒輪箱（故障樣本位置）', d:'兩段增速：輸入軸 LSG 45 齒 → 中間軸 ISP 11 齒（同軸上的 ISG 40 齒）→ 輸出軸 HSG 8 齒，總增速比 (45/11)×(40/8) ≈ 20.5（齒數取自學長論文）。輸出軸由 HSB 軸承支撐。勾選「透視」看內部（內部齒輪為示意）。', t:'輸出轉速 ≈ 馬達 × 1/20 × 20.5'},
   lsg:{n:'輸入齒輪（低速軸 46 齒）', d:'帶鍵槽的輸入軸，和輸出軸在同一中心線上（兩邊聯軸器是一直線），46 齒直齒輪在靠近開口的前層，咬合中間軸的 38 齒。', t:'增速第 1 段（約 1.2 倍）'},
   isg:{n:'ISG 中間軸齒輪', d:'中間軸偏在左下方，前端軸承就是拆開時最先看到的那顆。前層 38 齒接收輸入，後層 30 齒斜齒輪帶動 HSG。Type I（崩裂）、Type III（腐蝕）的故障位置。', t:'故障位置'},
   hsg:{n:'HSG 高速齒輪', d:'輸出軸前端 9 齒長斜齒小齒輪，從錐形端沿中心線插入，咬合中間軸後層的斜齒輪，轉速最高。Type I～V 都包含 HSG 的故障。', t:'故障位置（增速第 2 段約 3.3 倍）'},
@@ -718,9 +720,9 @@ const LABELS = [
   {k:'pico', p:[PX, 7, PZ], c:'daq', txt:'PicoScope 4824A'},
   {k:'lasers', p:[20, 4, -40], c:'daq', txt:'雷射位移（未安裝）'},
   {k:'hmi', p:[HMI.X, HMI.Y+15.5, HMI.Z], c:'daq', txt:'人機介面 HMI'},
-  {k:'lsg', p:[FRONT, AXIS_Y+4.0, 0.5], x:1, txt:'輸入 46T'},
-  {k:'isg', p:[REAR, AXIS_Y+B_Y-4.4, B_Z+1], x:1, txt:'ISG 38T＋30T'},
-  {k:'hsg', p:[REAR+0.6, AXIS_Y+2.6, 1.5], x:1, txt:'HSG 9T'},
+  {k:'lsg', p:[FRONT, AXIS_Y+4.0, 0.5], x:1, txt:'LSG 45T'},
+  {k:'isg', p:[REAR, AXIS_Y+B_Y-4.4, B_Z+1], x:1, txt:'ISP 11T＋ISG 40T'},
+  {k:'hsg', p:[REAR+0.6, AXIS_Y+2.6, 1.5], x:1, txt:'HSG 8T'},
   {k:'hsb', p:[-13.7, AXIS_Y+3.1, 1], x:1, txt:'HSB'},
 ];
 LABELS.forEach(L=>{
@@ -749,6 +751,25 @@ const banner = document.getElementById('banner');
 const alarm = document.getElementById('alarm');
 const g2Housing = []; g2.traverse(o => { if (o.isMesh && !o.userData.decal) g2Housing.push({m:o, mat:o.material}); });
 const g2Decals = []; g2.traverse(o => { if (o.isMesh && o.userData.decal) g2Decals.push(o); });
+/* 原廠 3D 圖檔（煌明齒輪 2021-11-04-勤益齒輪箱.IGS 轉成 GLB）：載得到就取代估計畫的增速齒輪箱外殼 */
+const CAD_URLS = ['gearbox.glb'].concat(window.CAD_BLOB ? [window.CAD_BLOB] : []);
+function loadCAD(i){
+  if (!THREE.GLTFLoader || i >= CAD_URLS.length) return;
+  new THREE.GLTFLoader().load(CAD_URLS[i], g => {
+    let cad = null; g.scene.traverse(o => { if (o.isMesh && !cad) cad = o; });
+    if (!cad) return;
+    if (cad.geometry.attributes.color) cad.geometry.deleteAttribute('color');
+    if (!cad.geometry.attributes.normal) cad.geometry.computeVertexNormals();
+    cad.material = M.paint; cad.castShadow = cad.receiveShadow = true;
+    cad.position.set(-17, AXIS_Y + 0.67, 0); cad.userData.part = 'g2'; cad.userData.cad = true;
+    [...g2.children].forEach(o => { if (o.isMesh) g2.remove(o); });
+    g2.add(cad); pickables.push(cad);
+    accel.position.z += 3.9; LABELS.forEach(L => { if (L.k === 'accel') L.v.z += 3.9; });   // 加速度計貼到原廠外殼表面
+    g2Housing.length = 0; g2Housing.push({m:cad, mat:M.paint}); g2Decals.length = 0;
+    INFO.g2.d = '外殼依煌明齒輪提供的原廠 3D 圖檔（IGS）建立，外型與尺寸為實際值。' + INFO.g2.d;
+    applyState();
+  }, undefined, () => loadCAD(i + 1));
+}
 const ghost = new THREE.MeshStandardMaterial({color:C(0xC3C8BE), transparent:true, opacity:0.18, roughness:0.5, depthWrite:false});
 const ghostAlarm = new THREE.MeshStandardMaterial({color:C(0xF0B3A8), transparent:true, opacity:0.26, roughness:0.5, depthWrite:false, emissive:C(0xC0392B), emissiveIntensity:0.3});
 
@@ -1051,6 +1072,7 @@ function frameStep(now){
 setInterval(() => { try { simulate(performance.now()); } catch (e) {} }, 150);
 if (window.ResizeObserver){ const stageRO = new ResizeObserver(resize); stageRO.observe(stage); }
 applyState();
+loadCAD(0);
 setMode(mqttReady ? 'live' : 'sim');
 drawTrend();
 window.twin = {goView, setMode, injectLive: p => { live = p; liveAt = Date.now(); mqttOk = true; pushTrend(p); if (mode === 'live'){ showLive(p); liveTick(); } }};
