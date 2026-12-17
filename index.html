@@ -907,7 +907,15 @@ function showLive(p){
   const key = String(p.state || '').toLowerCase().replace(/\s|_/g, '');
   state = stopped ? 'S' : (STATE_MAP[key] || 'U');
   markStatus(['S','U'].includes(state) ? '' : state); applyState();
-  const faulty = isFault();
+  const anomaly = p.anomaly === true && !stopped;
+  if (anomaly && !isFault()){
+    alarm.style.display = 'block'; alarm.textContent = '⚠ 異常預警：異常分數 ' + p.anomaly_score + '（門檻 ' + p.anomaly_th + '）';
+    banner.classList.add('bad'); banner.classList.remove('unk');
+    banner.textContent = '異常預警：訊號偏離正常基準（分數 ' + p.anomaly_score + ' ＞ 門檻 ' + p.anomaly_th + '），建議停機檢查。';
+  } else if ('anomaly_score' in p && !isFault() && !stopped){
+    banner.textContent = (state === 'N' ? '正常運轉' : '運轉中') + '：異常分數 ' + p.anomaly_score + '（門檻 ' + p.anomaly_th + '），在正常範圍內。';
+  }
+  const faulty = isFault() || anomaly;
   const v = p.vib_rms || {};
   const pa = (p.audio_rms || 0) / 0.050, spl = pa > 0 ? 20 * Math.log10(pa / 20e-6) : 0;
   const g = k => (v[k] || 0) / 0.100;
@@ -922,8 +930,8 @@ function showLive(p){
   const t = new Date(p.ts || Date.now());
   const hhmm = t.toLocaleTimeString('zh-TW', {hour12:false});
   drawHMI({mode:'live', status: faulty ? 'bad' : (stopped ? 'stop' : (state === 'N' ? 'ok' : 'unk')),
-    title: faulty ? '異常　' + f.txt.split('：')[0] : (stopped ? '機台停止' : (state === 'N' ? '正常運轉' : '運轉中')),
-    sub: faulty ? f.txt.split('：')[1] : (p.sensor_ok === false ? '⚠ 感測器超量程：' + (p.overflow || []).join('、') : (state === 'U' ? 'AI 判斷尚未接入' : '')),
+    title: anomaly && !isFault() ? '異常預警' : (faulty ? '異常　' + f.txt.split('：')[0] : (stopped ? '機台停止' : (state === 'N' ? '正常運轉' : '運轉中'))),
+    sub: anomaly && !isFault() ? '異常分數 ' + p.anomaly_score + '（門檻 ' + p.anomaly_th + '）' : faulty ? f.txt.split('：')[1] : ('anomaly_score' in p ? '異常分數 ' + p.anomaly_score + '（門檻 ' + p.anomaly_th + '）' : (p.sensor_ok === false ? '⚠ 感測器超量程：' + (p.overflow || []).join('、') : (state === 'U' ? 'AI 判斷尚未接入' : ''))),
     rpm: stopped ? '0 rpm' : rpm + ' rpm', x: g('x').toFixed(3) + ' g', z: g('z').toFixed(3) + ' g', a: spl.toFixed(1) + ' dB',
     foot: '更新 ' + hhmm + '　seq ' + p.seq + '　' + (p.device || '')});
 }
