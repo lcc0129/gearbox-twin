@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風機齒輪箱測試平台 3D 數位分身</title>
+<meta name="claude:search" content="風機齒輪箱的 3D 數位分身頁面，可旋轉檢視馬達、減速機、增速齒輪箱與煞車的立體模型。可切換正常與五種複合故障，故障部位會標示出來，並顯示振動、聲音與轉速數值和人機介面畫面。類似工業設備監控儀表板。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  :root{--bg:#E9EBE6;--panel:#FBFBF8;--ink:#16232E;--muted:#5E6873;--line:#D9DCD8;--accent:#A8471B;--teal:#286E62;--blue:#2B6CB0;--danger:#C0392B}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'Noto Sans TC',system-ui,sans-serif;overflow:hidden}
+  #app{display:grid;grid-template-columns:316px 1fr 292px;height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 18px 12px;overflow:auto}
+  aside.right{border-right:none;border-left:1px solid var(--line)}
+  h1{font-size:18px;margin:0 0 4px;line-height:1.35}
+  .sub{font-size:12.5px;color:var(--muted);margin:0 0 14px;line-height:1.55}
+  h2{font-size:12.5px;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px;font-weight:700}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .grid3 button,.views button{font:inherit;font-size:13px;padding:8px 4px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;color:var(--ink)}
+  .grid3 button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .grid3 button[data-s="N"].on{background:var(--teal);border-color:var(--teal)}
+  .views{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .views.src{grid-template-columns:1fr 1fr}
+  .views button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .conn{margin-top:8px;font-size:12px;line-height:1.5;color:var(--muted);padding:7px 10px;border-radius:8px;background:#EEF0EC}
+  .conn.ok{background:#E3F0EC;color:#1D4F46}
+  .conn.warn{background:#FBF0DA;color:#7A5410}
+  .views button:hover,.grid3 button:hover{border-color:#9aa3aa}
+  .banner{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5;background:#E3F0EC;color:#1D4F46}
+  .banner.bad{background:#F8E1DC;color:#7A2414}
+  .banner.unk{background:#EEF0EC;color:#3B4651}
+  label.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:10px 0 4px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .toggles label{display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0;cursor:pointer}
+  #info{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;font-size:13px;line-height:1.6;min-height:104px}
+  #info b{font-size:14px}
+  #info .tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:#EEF0EC;border-radius:6px;padding:1px 6px;margin-top:4px}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:14px}
+  #stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#F4F5F1 0%,#E3E5E0 70%)}
+  #stage canvas{display:block}
+  #labels{position:absolute;inset:0;pointer-events:none}
+  .lbl{position:absolute;transform:translate(-50%,-100%);font-size:12px;background:rgba(22,35,46,.86);color:#fff;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .lbl.fault{background:var(--danger)}
+  .lbl.sensor{background:rgba(43,108,176,.92)}
+  .lbl.daq{background:rgba(40,110,98,.92)}
+  #hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(251,251,248,.85);padding:6px 10px;border-radius:8px}
+  #alarm{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--danger);color:#fff;font-weight:700;padding:8px 18px;border-radius:999px;font-size:14px;display:none;box-shadow:0 4px 18px rgba(192,57,43,.35)}
+  #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+  .ch{display:grid;grid-template-columns:28px 1fr 78px;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+  .ch .id{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:13px;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:#fff}
+  .ch .nm{font-size:12.5px;line-height:1.3}
+  .ch .nm small{color:var(--muted);font-size:11px}
+  .ch .val{font-family:'JetBrains Mono',monospace;font-size:12.5px;text-align:right}
+  .ch canvas{grid-column:2 / 4;width:100%;height:26px}
+  .ch.hot .val{color:var(--danger);font-weight:600}
+  @media (max-width:1000px){#app{grid-template-columns:1fr;grid-template-rows:56vh auto auto;height:auto}html,body{overflow:auto}aside{border:none}#stage{order:-2}aside.right{order:-1;border-bottom:1px solid var(--line)}#hint{display:none}.lbl{font-size:10.5px;padding:2px 6px}}
+</style>
+</head>
+<body>
+<div id="errbox" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b00020;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 sans-serif"></div>
+<script>window.addEventListener("error",function(e){var b=document.getElementById("errbox");if(b){b.style.display="block";b.textContent="錯誤："+(e.message||e)+(e.lineno?"（第 "+e.lineno+" 行）":"");}});</script>
+<div id="app">
+  <aside>
+    <h1>風機齒輪箱測試平台<br>3D 數位分身</h1>
+    <p class="sub">依實驗室照片與銘牌建立，尺寸為估計值。拖曳旋轉、滾輪縮放、點擊零件看規格。</p>
+
+    <h2>資料來源</h2>
+    <div class="views src" id="src">
+      <button data-m="live" class="on">即時（機台）</button>
+      <button data-m="sim">模擬展示</button>
+    </div>
+    <div class="conn" id="conn">連線中…</div>
+
+    <h2>視角</h2>
+    <div class="views">
+      <button data-v="all">全景</button>
+      <button data-v="gear">齒輪箱</button>
+      <button data-v="daq">擷取設備</button>
+      <button data-v="hmi">人機</button>
+    </div>
+
+    <h2>設備狀態（AI 診斷結果）</h2>
+    <div class="grid3" id="status">
+      <button data-s="N" class="on">Normal</button>
+      <button data-s="1">Type I</button>
+      <button data-s="2">Type II</button>
+      <button data-s="3">Type III</button>
+      <button data-s="4">Type IV</button>
+      <button data-s="5">Type V</button>
+    </div>
+    <div class="banner" id="banner">正常運轉：各零件無異常。</div>
+
+    <h2>運轉條件</h2>
+    <label class="row"><span>馬達轉速</span><span id="rpmV">1200 rpm</span></label>
+    <input type="range" id="rpm" min="0" max="3000" step="50" value="1200">
+    <label class="row"><span>磁粉煞車負載</span><span id="loadV">40 %</span></label>
+    <input type="range" id="load" min="0" max="100" step="5" value="40">
+
+    <h2>顯示</h2>
+    <div class="toggles">
+      <label><input type="checkbox" id="xray"> 透視增速齒輪箱（看內部齒輪）</label>
+      <label><input type="checkbox" id="showLbl" checked> 顯示零件標籤</label>
+    </div>
+
+    <h2>零件資訊</h2>
+    <div id="info">點擊 3D 模型上的零件。</div>
+
+    <p class="note">故障定義取自學長論文（HSG＝高速齒輪、ISG＝中間軸齒輪、HSB＝高速軸承）。Type V 斷齒位置依推論標示為 ISG，待學長確認。</p>
+  </aside>
+
+  <div id="stage">
+    <div id="loading">載入 3D 模型中…</div>
+    <div id="labels"></div>
+    <div id="alarm">⚠ 異常警示</div>
+    <div id="hint">左鍵拖曳：旋轉　右鍵拖曳：平移　滾輪：縮放</div>
+  </div>
+
+  <aside class="right">
+    <h2 style="margin-top:0" id="chTitle">PicoScope 4824A · 8 通道（即時）</h2>
+    <div id="channels"></div>
+    <p class="note" id="chNote">即時模式：網頁直接以 MQTT（WebSocket）訂閱 gearbox/+/feature，數值為筆電 DAQ5_hmi.py 每次擷取 1 秒算出的結果，已換算成 g、dB、N·m、rpm，與現場人機介面相同。A＝麥克風，B／C／D＝X／Y／Z 軸加速規；G、H 雷射位移感測器尚未裝上機台。</p>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script>
+(function(){
+if (!window.THREE){ document.getElementById('loading').textContent = '3D 函式庫載入失敗，請重新整理。'; return; }
+const stage = document.getElementById('stage');
+const labelLayer = document.getElementById('labels');
+
+/* ================= renderer / scene ================= */
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.82;
+renderer.physicallyCorrectLights = true;
+stage.insertBefore(renderer.domElement, labelLayer);
+document.getElementById('loading').remove();
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 3000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 18;
+controls.maxDistance = 420;
+
+/* environment map for metal reflections (procedural studio) */
+(function(){
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(100,60,100), new THREE.MeshBasicMaterial({color:0x8a8f93, side:THREE.BackSide}));
+  env.add(room);
+  const panel = (w,h,x,y,z,ry,rx,c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({color:c, side:THREE.DoubleSide})); m.position.set(x,y,z); m.rotation.set(rx||0, ry||0, 0); env.add(m); };
+  panel(60,6,0,29,0,0,Math.PI/2,0xffffff);
+  panel(40,20,0,10,-49,0,0,0xf2f2f2);
+  panel(30,16,49,8,0,-Math.PI/2,0,0xd8dde2);
+  panel(30,16,-49,8,0,Math.PI/2,0,0xb9c0c6);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(100,100), new THREE.MeshBasicMaterial({color:0x5c6064})); floor.rotation.x=-Math.PI/2; floor.position.y=-29; env.add(floor);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.04).texture;
+})();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa09a, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(-50, 110, 70);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.02;
+Object.assign(key.shadow.camera, {left:-120, right:110, top:90, bottom:-90, near:10, far:400});
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.8); fill.position.set(80, 40, -60); scene.add(fill);
+
+/* ================= materials ================= */
+const C = h => new THREE.Color(h).convertSRGBToLinear();
+const std = (o) => new THREE.MeshStandardMaterial(Object.assign({envMapIntensity:1}, o, {color: C(o.color)}));
+const M = {
+  alu:     std({color:0xCDD2D5, metalness:0.75, roughness:0.32}),
+  aluHub:  std({color:0xE1E4E6, metalness:0.85, roughness:0.2}),
+  steel:   std({color:0xB8BDC1, metalness:0.95, roughness:0.22}),
+  stain:   std({color:0xA6A49F, metalness:0.7, roughness:0.42}),
+  plate:   std({color:0x707274, metalness:0.55, roughness:0.72}),
+  paint:   std({color:0xB3B9AC, metalness:0.05, roughness:0.42}),
+  paintD:  std({color:0xAFB4AA, metalness:0.05, roughness:0.5}),
+  black:   std({color:0x1C1F22, metalness:0.25, roughness:0.48}),
+  blackM:  std({color:0x2A2E32, metalness:0.1, roughness:0.75}),
+  red:     std({color:0xD8352A, metalness:0, roughness:0.55}),
+  white:   std({color:0xE4E1D8, metalness:0.05, roughness:0.38}),
+  rust:    std({color:0x7B5333, metalness:0.4, roughness:0.85}),
+  blue:    std({color:0x1F5FB8, metalness:0.2, roughness:0.4}),
+  galv:    std({color:0xC4C8CA, metalness:0.8, roughness:0.38}),
+  table:   std({color:0xE6E7E2, metalness:0, roughness:0.92}),
+  picoB:   std({color:0x5E9BE2, metalness:0.05, roughness:0.45}),
+  picoG:   std({color:0x6C7176, metalness:0.05, roughness:0.7}),
+  green:   std({color:0x2E9B5F, metalness:0.05, roughness:0.6}),
+  navy:    std({color:0x23345F, metalness:0.1, roughness:0.5}),
+  gear:    std({color:0xB98A34, metalness:0.85, roughness:0.3}),
+  cable:   std({color:0x16181A, metalness:0, roughness:0.6}),
+  cableW:  std({color:0xF1F1EE, metalness:0, roughness:0.6}),
+  yellow:  std({color:0xE8C02E, metalness:0, roughness:0.5}),
+};
+
+/* ================= geometry helpers ================= */
+const ROT = []; // rotating objects {obj, k}
+function sh(m){ m.castShadow = true; m.receiveShadow = true; return m; }
+function add(parent, m){ (parent||scene).add(m); return m; }
+function mesh(geo, mat, parent){ return add(parent, sh(new THREE.Mesh(geo, mat))); }
+// cylinder along X, radius r0 at x0, r1 at x1
+function cylX(r0, r1, x0, x1, mat, parent, y=0, z=0, seg=48){
+  const g = new THREE.CylinderGeometry(r0, r1, Math.abs(x1-x0), seg);
+  g.rotateZ(-Math.PI/2); g.rotateY(Math.PI);
+  const m = mesh(g, mat, parent); m.position.set((x0+x1)/2, y, z); return m;
+}
+// lathe around X axis: pts = [[x, r], ...]
+function latheX(pts, mat, parent, seg=64){
+  const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[1], p[0])), seg);
+  g.rotateZ(-Math.PI/2);
+  return mesh(g, mat, parent);
+}
+function roundRectShape(w, h, r){
+  const s = new THREE.Shape(), x = -w/2, y = -h/2;
+  s.moveTo(x+r, y); s.lineTo(x+w-r, y); s.quadraticCurveTo(x+w, y, x+w, y+r);
+  s.lineTo(x+w, y+h-r); s.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  s.lineTo(x+r, y+h); s.quadraticCurveTo(x, y+h, x, y+h-r);
+  s.lineTo(x, y+r); s.quadraticCurveTo(x, y, x+r, y);
+  return s;
+}
+// rounded box: w (x) h (y) d (z)
+function rbox(w, h, d, r, mat, parent){
+  const b = Math.min(r*0.6, d*0.2, 0.35);
+  const g = new THREE.ExtrudeGeometry(roundRectShape(w-2*b, h-2*b, Math.max(0.01, r-b)), {depth:Math.max(0.01, d-2*b), bevelEnabled:true, bevelSize:b, bevelThickness:b, bevelSegments:3, curveSegments:8});
+  g.center();
+  return mesh(g, mat, parent);
+}
+function box(w, h, d, mat, parent){ return mesh(new THREE.BoxGeometry(w, h, d), mat, parent); }
+function cylBetween(a, b, r, mat, parent, seg=16){
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const len = A.distanceTo(B);
+  const m = mesh(new THREE.CylinderGeometry(r, r, len, seg), mat, parent);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), B.clone().sub(A).normalize());
+  return m;
+}
+function tube(points, r, mat, parent){
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  return mesh(new THREE.TubeGeometry(curve, Math.max(24, points.length*14), r, 8, false), mat, parent);
+}
+function bolt(parent, x, y, z, axis, r=0.42, h=0.35){
+  const g = new THREE.CylinderGeometry(r, r, h, 6);
+  if (axis === 'x') g.rotateZ(Math.PI/2); if (axis === 'z') g.rotateX(Math.PI/2);
+  const m = mesh(g, M.steel, parent); m.position.set(x, y, z); return m;
+}
+function canvasTex(w, h, draw){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+}
+function decal(tex, w, h, parent, rough=0.6){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({map:tex, roughness:rough, metalness:0}));
+  m.userData.decal = true; m.receiveShadow = true; add(parent, m); return m;
+}
+function txt(g, s, x, y, size, color, weight='600', align='left'){ g.font = weight+' '+size+'px "Noto Sans TC", Arial, sans-serif'; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); }
+function qr(g, x, y, s){ g.fillStyle = '#111'; for (let i=0;i<9;i++) for (let j=0;j<9;j++) if (((i*7+j*13+i*j)%5)<2 || (i<3&&j<3) || (i<3&&j>5) || (i>5&&j<3)) g.fillRect(x+i*s/9, y+j*s/9, s/9, s/9); }
+
+/* ---------- label textures ---------- */
+const TEX = {
+  liming: canvasTex(256, 300, (g,w,h)=>{
+    g.fillStyle='#F7F7F4'; g.fillRect(0,0,w,h);
+    g.fillStyle='#1d1d1d'; g.fillRect(0,0,w,46); txt(g,'LIMING',16,33,26,'#fff','800'); g.fillStyle='#D33'; g.fillRect(118,12,22,22); txt(g,'REDUCER',148,33,22,'#fff','700');
+    const rows=[['MODEL','SHA-12'],['HP','1'],['RATIO','1/20'],['DATE','23/09'],['MFG NO','M823913025-1']];
+    rows.forEach((r,i)=>{ const y=50+i*36; g.strokeStyle='#999'; g.strokeRect(8,y,w-16,36); txt(g,r[0],16,y+25,15,'#555','600'); txt(g,r[1],96,y+26,20,'#111','600'); });
+    g.fillStyle='#E0412E'; g.fillRect(0,236,w,64); txt(g,'LIMING MACHINERY CO., LTD.',w/2,262,15,'#fff','700','center'); txt(g,'MADE IN TAIWAN',w/2,286,13,'#fff','600','center');
+  }),
+  asset: canvasTex(256, 192, (g,w,h)=>{
+    g.fillStyle='#4FC3F0'; g.fillRect(0,0,w,h);
+    txt(g,'國立勤益科技大學',w/2,32,22,'#123','700','center');
+    ['分類編號: 6010329-00000','財產名稱: 減速機','保 管 人: 呂學德','保管地點: E302'].forEach((s,i)=>txt(g,s,14,66+i*28,16,'#123','500'));
+    g.fillStyle='#fff'; g.fillRect(180,110,64,64); qr(g,184,114,56);
+  }),
+  delta: canvasTex(320, 150, (g,w,h)=>{
+    g.fillStyle='#F4F4F2'; g.fillRect(0,0,w,h);
+    txt(g,'▲ DELTA',14,30,22,'#1b1b1b','800'); txt(g,'AC SERVO MOTOR',w-14,30,18,'#1b1b1b','700','right');
+    txt(g,'MODEL: ECM-B3M-C20807SS1',14,64,17,'#222','600');
+    txt(g,'INPUT: VAC 110  A 4.27',14,90,15,'#333','500');
+    txt(g,'OUTPUT: 3000 r/min  2.4 N·m  0.75 kW',14,114,15,'#333','500');
+    txt(g,'CE  UL  EAC   MADE IN CHINA',14,140,13,'#555','600');
+  }),
+  drive: canvasTex(256, 200, (g,w,h)=>{
+    g.fillStyle='#F1F1EE'; g.fillRect(0,0,w,h);
+    txt(g,'▲ DELTA',12,30,22,'#111','800');
+    txt(g,'MODEL: ASD-B3-0721-L',12,64,18,'#111','700');
+    txt(g,'POWER: 750W',12,92,16,'#333','600');
+    txt(g,'INPUT: 200-230V 3PH',12,118,14,'#333','500');
+    txt(g,'OUTPUT: 110V 0-600Hz 5.1A',12,142,14,'#333','500');
+    g.fillStyle='#F5C400'; g.beginPath(); g.moveTo(14,186); g.lineTo(30,158); g.lineTo(46,186); g.fill(); txt(g,'WARNING',56,182,16,'#111','700');
+  }),
+  brake: canvasTex(256, 128, (g,w,h)=>{
+    g.fillStyle='#F2F0EA'; g.fillRect(0,0,w,h);
+    g.fillStyle='#F5C400'; g.fillRect(8,10,120,34); txt(g,'⚠ WARNING',16,35,18,'#111','800');
+    txt(g,'POWDER BRAKE',8,74,18,'#222','700'); txt(g,'DC24V  1.2A',8,100,16,'#333','600');
+    txt(g,'CE',w-16,110,40,'#111','800','right');
+  }),
+  pico: canvasTex(512, 300, (g,w,h)=>{
+    g.fillStyle='#5E9BE2'; g.fillRect(0,0,w,h);
+    g.strokeStyle='rgba(255,255,255,.18)'; g.lineWidth=10; for(let i=0;i<14;i++){ g.beginPath(); g.moveTo(40+i*32,40); g.lineTo(40+i*32,i>4&&i<11?120:250); g.stroke(); }
+    txt(g,'pico',w/2-10,190,72,'#1E2D5C','700','center'); txt(g,'Technology',w/2+40,222,22,'#1E2D5C','700','center');
+    txt(g,'www.picotech.com',30,282,20,'#1E2D5C','600'); txt(g,'PicoScope 4000 Series',w-24,282,22,'#1E2D5C','600','right');
+  }),
+  measuring: canvasTex(128, 128, (g,w,h)=>{ g.fillStyle='#1F5FB8'; g.fillRect(0,0,w,h); txt(g,'Measuring',w/2,58,20,'#fff','700','center'); txt(g,'end',w/2,84,20,'#fff','700','center'); }),
+};
+
+/* ================= world ================= */
+const AXIS_Y = 16;           // shaft centre height (cm)
+const BASE_Y = 4;            // top of frame rails
+const PARTS = {};            // key -> group
+
+function part(key){ const g = new THREE.Group(); g.userData.part = key; scene.add(g); PARTS[key] = g; return g; }
+
+/* table */
+const table = sh(new THREE.Mesh(new THREE.BoxGeometry(320, 3, 170), M.table)); table.position.set(-10, -1.5, -15); scene.add(table);
+
+/* ---------- aluminium T-slot frame ---------- */
+function tslotShape(s){
+  const a = s/2, w = s*0.11, d = s*0.16, sh2 = new THREE.Shape();
+  const P = [[-a,-a],[-w,-a],[-w,-a+d],[w,-a+d],[w,-a],[a,-a],[a,-w],[a-d,-w],[a-d,w],[a,w],[a,a],[w,a],[w,a-d],[-w,a-d],[-w,a],[-a,a],[-a,w],[-a+d,w],[-a+d,-w],[-a,-w]];
+  sh2.moveTo(...P[0]); P.slice(1).forEach(p=>sh2.lineTo(...p)); sh2.closePath();
+  const hole = new THREE.Path(); hole.absarc(0,0,s*0.12,0,Math.PI*2,true); sh2.holes.push(hole);
+  return sh2;
+}
+const TS = tslotShape(4);
+function rail(len, axis, x, y, z, parent){
+  const g = new THREE.ExtrudeGeometry(TS, {depth:len, bevelEnabled:false, curveSegments:6});
+  g.translate(0,0,-len/2);
+  if (axis === 'x') g.rotateY(Math.PI/2);
+  if (axis === 'y') g.rotateX(Math.PI/2);
+  const m = mesh(g, M.alu, parent); m.position.set(x, y, z); return m;
+}
+function gusset(parent, x, y, z, ry){
+  const s = new THREE.Shape(); s.moveTo(0,0); s.lineTo(4,0); s.lineTo(0,4); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {depth:0.5, bevelEnabled:false}); g.translate(0,0,-0.25);
+  const m = mesh(g, M.alu, parent); m.position.set(x,y,z); m.rotation.y = ry; return m;
+}
+const frame = part('frame');
+const FX0 = -86, FX1 = 72;
+[-17, 17].forEach(z => { rail(FX1-FX0, 'x', (FX0+FX1)/2, 2, z, frame); });
+[FX0+2, -50, -22, 2, 48, FX1-2].forEach(x => rail(30, 'z', x, 2, 0, frame));
+[-7.5, 7.5].forEach(z => rail(82, 'x', -43, 2, z, frame));           // gearbox mounting rails
+[-56, -30, -8].forEach(x => [-7.5, 7.5].forEach(z => gusset(frame, x, 0.2, z+(z>0?2:-2), z>0?Math.PI/2:-Math.PI/2)));
+/* perforated steel plate under torque sensor & brake */
+(function(){
+  const s = new THREE.Shape(); s.moveTo(-23,-13); s.lineTo(23,-13); s.lineTo(23,13); s.lineTo(-23,13); s.closePath();
+  for (let i=-3;i<=3;i++) for (let j of [-9, -3, 3, 9]) { if (Math.abs(i)===0 && Math.abs(j)<5) continue; const h = new THREE.Path(); h.absarc(i*6.4, j, 0.8, 0, Math.PI*2, true); s.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(s, {depth:0.8, bevelEnabled:false, curveSegments:12}); g.rotateX(-Math.PI/2);
+  const m = mesh(g, M.plate, frame); m.position.set(27, BASE_Y, 0);
+})();
+
+/* ---------- servo motor (Delta ECM-B3M, 80 flange) ---------- */
+const motor = part('motor');
+const MX0 = -79, MX1 = -65;
+(function(){
+  const body = rbox(14, 8.2, 8.2, 0.9, M.black, motor); body.geometry.rotateY(Math.PI/2); body.position.set((MX0+MX1)/2-0.6, AXIS_Y, 0);
+  const fl = rbox(1.3, 9, 9, 0.6, M.black, motor); fl.position.set(MX1, AXIS_Y, 0);
+  const cap = rbox(1.2, 7.6, 7.6, 0.8, M.blackM, motor); cap.position.set(MX0-0.2, AXIS_Y, 0);
+  for (let i=0;i<4;i++){ const a = Math.PI/4 + i*Math.PI/2; bolt(motor, MX1+0.7, AXIS_Y+Math.sin(a)*3.4, Math.cos(a)*3.4, 'x', 0.3, 0.3); }
+  // grooves along body
+  [-2.6, 2.6].forEach(y => { const gr = box(13, 0.15, 8.3, M.blackM, motor); gr.position.set((MX0+MX1)/2-0.6, AXIS_Y+y, 0); });
+  // connectors underneath
+  const c1 = rbox(2.4, 2.2, 3, 0.4, M.black, motor); c1.position.set(MX0+2, AXIS_Y-5.1, 1.2);
+  const c2 = rbox(3, 1.8, 2.6, 0.4, M.black, motor); c2.position.set(MX0+7, AXIS_Y-4.9, -0.5);
+  const lab = decal(TEX.delta, 7.4, 3.5, motor); lab.position.set((MX0+MX1)/2-0.6, AXIS_Y-0.3, 4.12);
+  tube([[MX0+2, AXIS_Y-6.2, 1.2],[MX0+1, 3, 6],[MX0-6, 1, 10],[MX0-14, 0.6, 2],[MX0-12, 0.6, -24]], 0.45, M.cable, motor);
+  tube([[MX0+7, AXIS_Y-5.8, -0.5],[MX0+6, 2, -8],[MX0-4, 0.6, -18],[MX0-9, 0.6, -26]], 0.4, M.cable, motor);
+})();
+
+/* ---------- gearbox body builder (Liming style) ---------- */
+function pedestal(parent, x0, x1, topW, botW, mat){
+  const s = new THREE.Shape();
+  const h = AXIS_Y - BASE_Y - 1.2;
+  s.moveTo(-botW/2, 0); s.lineTo(botW/2, 0); s.lineTo(botW/2, 1.6); s.quadraticCurveTo(topW/2, 2.4, topW/2, h*0.55);
+  s.lineTo(topW/2, h); s.lineTo(-topW/2, h); s.lineTo(-topW/2, h*0.55); s.quadraticCurveTo(-topW/2, 2.4, -botW/2, 1.6); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {depth:x1-x0-0.6, bevelEnabled:true, bevelSize:0.3, bevelThickness:0.3, bevelSegments:2, curveSegments:10});
+  g.rotateY(Math.PI/2); g.translate(x0+0.3, BASE_Y, 0);
+  const m = mesh(g, mat, parent);
+  // hold-down bolts
+  [-1,1].forEach(sx => [-1,1].forEach(sz => { const bx = sx<0 ? x0+1.6 : x1-1.6; bolt(parent, bx, BASE_Y+1.8, sz*(botW/2-1.4), 'y', 0.55, 0.6); }));
+  return m;
+}
+function ribTop(parent, x0, x1, r, w){
+  const t = rbox(x1-x0-1, 2.2, w, 0.7, M.paint, parent); t.position.set((x0+x1)/2, AXIS_Y+r-0.4, 0);
+  return t;
+}
+
+/* ---------- gearbox 1: Liming SHA-12, 1/20 reducer ---------- */
+const g1 = part('g1');
+(function(){
+  const ad = rbox(5, 10, 10, 1.4, M.paint, g1); ad.position.set(-62.4, AXIS_Y, 0);       // motor adapter
+  latheX([[-60,0],[-60,8.8],[-59.6,9.4],[-56.6,9.4],[-56.2,8.9],[-56,0]], M.paint, g1);   // input flange housing
+  latheX([[-56,0],[-56,9.6],[-55.5,10.2],[-45.4,10.2],[-44.8,9.6],[-44.6,6],[-44.6,0]], M.paint, g1);
+  latheX([[-44.6,0],[-44.6,5.2],[-42.2,4.6],[-41.8,3.6],[-41.8,0]], M.paint, g1);       // output boss
+  cylX(1.25,1.25,-41.8,-39,M.steel,g1,AXIS_Y,0,24);
+  latheX([[-41.9,0],[-41.9,2.2],[-41.7,2.2],[-41.7,0]], M.black, g1);                    // oil seal
+  pedestal(g1, -56, -45, 14, 20, M.paint);
+  ribTop(g1, -56, -45, 10.2, 7);
+  for (let i=0;i<8;i++){ const a=i/8*Math.PI*2; bolt(g1, -56.1, AXIS_Y+Math.sin(a)*8.6, Math.cos(a)*8.6, 'x', 0.38, 0.4); }
+  const np = decal(TEX.liming, 3.6, 4.2, g1); np.position.set(-52.5, AXIS_Y+2.2, 10.22);
+  const at = decal(TEX.asset, 4.4, 3.3, g1); at.position.set(-50.5, BASE_Y+8, 7.42);
+})();
+// gearbox 1 lathe parts were created at y=0, lift them
+g1.children.forEach(m => { if (m.geometry && m.geometry.type === 'LatheGeometry') m.position.y = AXIS_Y; });
+
+/* ---------- jaw couplings ---------- */
+function jaw(x0, x1, r, k){
+  const grp = new THREE.Group(); grp.position.set((x0+x1)/2, AXIS_Y, 0); scene.add(grp);
+  const L = x1-x0, hl = L/2, mid = L*0.16;
+  [-1,1].forEach(s => {
+    const hub = cylX(r, r, s<0 ? -hl : mid, s<0 ? -mid : hl, M.aluHub, grp, 0, 0, 40);
+    const slit = box(L*0.1, 0.18, r*2.02, M.blackM, grp); slit.position.x = s*(hl-L*0.12);
+    const screw = cylX(0.35,0.35,-0.3,0.3,M.black,grp,0,0,10); screw.rotation.y = Math.PI/2; screw.position.set(s*(hl-L*0.12), r*0.55, r*0.86);
+    const hole = cylX(0.5,0.5,-0.2,0.2,M.blackM,grp,0,0,12); hole.rotation.z = Math.PI/2; hole.position.set(s*(hl*0.45), r+0.02, 0);
+  });
+  for (let i=0;i<6;i++){                                   // interlocking jaws + red spider
+    const a = i/6*Math.PI*2;
+    const seg = mesh(new THREE.CylinderGeometry(r*1.005, r*1.005, mid*2, 12, 1, false, a, Math.PI/3), i%2 ? M.red : M.aluHub, grp);
+    seg.geometry.rotateZ(-Math.PI/2);
+  }
+  ROT.push({obj:grp, k}); return grp;
+}
+const K1 = 1/20, K2 = (1/20)*(46/38)*(30/9);   // G1 1/20 reducer, G2 increase ratio estimated from tooth counts  // shaft speed ratio vs motor
+const cpl = part('coupling');
+jaw(-39.2, -30.4, 3.1, K1);
+cylX(1.25,1.25,-30.4,-28,M.steel,null,AXIS_Y,0,24);
+
+/* ---------- gearbox 2: speed increaser (fault samples inside) ---------- */
+const g2 = part('g2');
+const G2 = {x0:-28, x1:-6};
+(function(){
+  const L = [];
+  L.push(latheX([[-28,0],[-28,3.4],[-27.4,4],[-25.6,4.4],[-25.2,0]], M.paint, g2));                          // input boss
+  L.push(latheX([[-25.2,0],[-25.2,8.6],[-24.6,9.2],[-17.4,9.2],[-17.2,9.4],[-15.8,9.4],[-15.6,0]], M.paint, g2)); // body + flange
+  L.push(latheX([[-15.6,0],[-15.6,8.8],[-14.6,8.4],[-9,4.6],[-8.4,4.2],[-8.4,0]], M.paint, g2));          // cone
+  L.push(latheX([[-8.4,0],[-8.4,3.6],[-6.4,3.4],[-6.4,0]], M.paint, g2));                                 // output boss
+  L.forEach(m => m.position.y = AXIS_Y);
+  g2.userData.housing = [];
+  pedestal(g2, -25.2, -15.8, 12.5, 18, M.paint);
+  ribTop(g2, -25.2, -16.2, 9.2, 6);
+  for (let i=0;i<8;i++){ const a=i/8*Math.PI*2+0.2; bolt(g2, -16.4, AXIS_Y+Math.sin(a)*8.7, Math.cos(a)*8.7, 'x', 0.38, 0.5); }
+  const np = decal(TEX.liming, 2.6, 3, g2); np.position.set(-14.2, AXIS_Y-1.2, 7.9); np.rotation.y = 0.35;
+  const at = decal(TEX.asset, 4, 3, g2); at.position.set(-20.5, BASE_Y+7.6, 6.66);
+  cylX(1.3,1.3,-6.4,-3.4,M.steel,null,AXIS_Y,0,24);
+})();
+
+/* internal gears (x-ray) — two-stage coaxial layout, as seen when the gearbox was opened */
+function gearGeo(r, teeth, w, helix){
+  const rr = r - 0.42, ro = r + 0.3, s = new THREE.Shape(), d = Math.PI*2/teeth;
+  for (let i=0;i<teeth;i++){
+    const a0 = i*d;
+    [[rr,a0],[ro,a0+d*0.2],[ro,a0+d*0.42],[rr,a0+d*0.62]].forEach(([rad,a],j)=>{ const x=rad*Math.cos(a), y=rad*Math.sin(a); (i===0&&j===0) ? s.moveTo(x,y) : s.lineTo(x,y); });
+  }
+  s.closePath();
+  const bore = new THREE.Path(); bore.absarc(0,0,Math.min(0.95, r*0.32),0,Math.PI*2,true); s.holes.push(bore);
+  const g = new THREE.ExtrudeGeometry(s, {depth:w, bevelEnabled:true, bevelSize:0.05, bevelThickness:0.05, bevelSegments:1, curveSegments:3});
+  g.translate(0,0,-w/2);
+  if (helix){ const P = g.attributes.position; for (let i=0;i<P.count;i++){ const a = P.getZ(i)*helix, x = P.getX(i), y = P.getY(i); P.setXY(i, x*Math.cos(a)-y*Math.sin(a), x*Math.sin(a)+y*Math.cos(a)); } }
+  g.computeVertexNormals();
+  g.rotateY(Math.PI/2);
+  return g;
+}
+function gearMesh(r, teeth, w, mat, helix, x, parent, partKey){
+  const m = sh(new THREE.Mesh(gearGeo(r, teeth, w, helix), mat)); m.position.x = x; parent.add(m); m.userData.part = partKey;
+  const hub = cylX(Math.min(0.95, r*0.32)+0.35, Math.min(0.95, r*0.32)+0.35, x-w/2-0.25, x+w/2+0.25, mat, parent, 0, 0, 24); hub.userData.part = partKey;
+  return m;
+}
+function bearingGrp(rIn, rOut, w, mat, x, parent, partKey){
+  const g = new THREE.Group(); g.position.x = x; parent.add(g);
+  const t = (rOut-rIn)*0.28;
+  latheX([[-w/2,rOut-t],[-w/2,rOut],[w/2,rOut],[w/2,rOut-t],[-w/2,rOut-t]], mat, g, 40);
+  latheX([[-w/2,rIn],[-w/2,rIn+t],[w/2,rIn+t],[w/2,rIn],[-w/2,rIn]], mat, g, 40);
+  const n = 10, rb = (rOut-rIn-2*t)*0.5, rm = (rIn+rOut)/2;
+  for (let i=0;i<n;i++){ const a = i/n*Math.PI*2; const b = sh(new THREE.Mesh(new THREE.SphereGeometry(rb, 12, 8), M.steel)); b.position.set(0, rm*Math.cos(a), rm*Math.sin(a)); g.add(b); }
+  g.traverse(o => { if (o.isMesh) o.userData.part = partKey; });
+  return g;
+}
+const internals = new THREE.Group(); scene.add(internals);
+const gearSteel = std({color:0x5F6469, metalness:0.85, roughness:0.32});
+const GM = {isg:gearSteel.clone(), hsg:gearSteel.clone(), hsb:M.steel.clone()};
+// Redesign (coaxial two-stage, matches the in-line couplings on both sides):
+//  input shaft  (centre line, keyed, from the reducer side) : 46T spur, front plane
+//  intermediate (offset lower-left as seen from the opened side) : 38T spur front (with front bearing) + 30T helical rear = ISG
+//  output shaft (centre line, from the cone side) : 9T long helical pinion = HSG, two ball bearings = HSB
+const UP1 = 46/38, UP2 = 30/9;
+const CDm = 5.4, B_Y = -CDm*0.94, B_Z = CDm*0.34;
+const C_Y = 0;
+const inGrp = new THREE.Group(); inGrp.position.set(0, AXIS_Y, 0); internals.add(inGrp);
+const cGrp = new THREE.Group(); cGrp.position.set(0, AXIS_Y + B_Y, B_Z); internals.add(cGrp);
+const outGrp = new THREE.Group(); outGrp.position.set(0, AXIS_Y, 0); internals.add(outGrp);
+const FRONT = -23.4, REAR = -20.0;
+// input shaft + 46T spur
+cylX(1.0,1.0,-28,-22.4,M.steel,inGrp,0,0,20).userData.part='lsg';
+gearMesh(3.0, 46, 1.4, gearSteel, 0, FRONT, inGrp, 'lsg');
+bearingGrp(1.0, 2.1, 1.0, M.steel, -25.6, inGrp, 'lsg');
+// intermediate shaft = ISG
+cylX(0.8,0.8,-25.2,-18.4,M.steel,cGrp,0,0,20).userData.part='isg';
+gearMesh(2.4, 38, 1.4, GM.isg, 0, FRONT, cGrp, 'isg');
+gearMesh(3.6, 30, 2.4, GM.isg, -0.3, REAR, cGrp, 'isg');
+bearingGrp(0.8, 1.9, 1.0, M.steel, -24.7, cGrp, 'isg');
+bearingGrp(0.8, 1.7, 0.8, M.steel, -18.8, cGrp, 'isg');
+// output shaft = HSG + HSB
+cylX(1.0,1.0,-21.8,-3.4,M.steel,outGrp,0,0,20).userData.part='hsg';
+gearMesh(1.8, 9, 3.0, GM.hsg, 0.5, REAR, outGrp, 'hsg');
+bearingGrp(1.0, 2.3, 1.2, GM.hsb, -15.0, outGrp, 'hsb');
+bearingGrp(1.0, 2.3, 1.2, GM.hsb, -12.4, outGrp, 'hsb');
+internals.visible = false;
+
+/* ---------- coupling, torque sensor, coupling ---------- */
+jaw(-3.4, 3, 2.4, K2);
+cylX(1.3,1.3,3,4.2,M.steel,null,AXIS_Y,0,24);
+const torque = part('torque');
+(function(){
+  const X = 8.4;
+  const bodyT = rbox(6.4, 6.4, 6.4, 0.6, M.black, torque); bodyT.position.set(X, AXIS_Y+0.6, 0);
+  latheX([[X-4.2,0],[X-4.2,3.1],[X-3.2,3.3],[X-3.2,0]], M.blue, torque).position.y = AXIS_Y;
+  latheX([[X+3.2,0],[X+3.2,2.6],[X+4,2.4],[X+4,0]], M.blackM, torque).position.y = AXIS_Y;
+  const me = decal(TEX.measuring, 2.6, 2.6, torque); me.position.set(X-0.5, AXIS_Y+0.9, -3.22); me.rotation.y = Math.PI;
+  const conn = cylX(0.75,0.75,-0.9,0.9,M.steel,torque,0,0,16); conn.rotation.z = Math.PI/2; conn.position.set(X, AXIS_Y+4.6, 0);
+  const nut = cylX(0.95,0.95,-0.35,0.35,M.steel,torque,0,0,6); nut.rotation.z = Math.PI/2; nut.position.set(X, AXIS_Y+4.1, 0);
+  const plug = cylX(0.7,0.7,-1.1,1.1,M.black,torque,0,0,16); plug.rotation.z = Math.PI/2; plug.position.set(X, AXIS_Y+6.3, 0);
+  tube([[X, AXIS_Y+7.3, 0],[X, AXIS_Y+11, -1],[X-1.5, AXIS_Y+10.5, -5],[X-3, 8, -12],[X-5, 0.5, -20],[-4, 0.5, -30]], 0.33, M.cable, torque);
+  // stainless bracket: tall front plate, back plate, base
+  const fp = box(7.8, AXIS_Y+5.2-BASE_Y, 0.35, M.stain, torque); fp.position.set(X, BASE_Y+(AXIS_Y+5.2-BASE_Y)/2, 3.6);
+  const bp = box(7.8, AXIS_Y+3.6-BASE_Y, 0.35, M.stain, torque); bp.position.set(X, BASE_Y+(AXIS_Y+3.6-BASE_Y)/2, -3.6);
+  const bt = box(7.8, 0.35, 7.6, M.stain, torque); bt.position.set(X, BASE_Y+1.0, 0);
+  [[-2.4, AXIS_Y+1.4],[2.4, AXIS_Y+1.4],[-2.4, BASE_Y+2],[2.4, BASE_Y+2]].forEach(p=>{ const b = cylX(0.55,0.55,-0.2,0.2,M.steel,torque,0,0,16); b.rotation.y = Math.PI/2; b.position.set(X+p[0], p[1], 3.85); });
+})();
+cylX(1.3,1.3,12.4,13.6,M.steel,null,AXIS_Y,0,24);
+jaw(13.6, 20, 2.4, K2);
+cylX(1.4,1.4,20,24.5,M.steel,null,AXIS_Y,0,24);
+
+/* ---------- magnetic powder brake ---------- */
+const brake = part('brake');
+const BX = 24.5;
+(function(){
+  latheX([[BX,0],[BX,2.6],[BX+2.2,2.8],[BX+2.4,0]], M.rust, brake).position.y = AXIS_Y;                   // rusty hub
+  latheX([[BX+2.2,0],[BX+2.2,9.6],[BX+2.8,10.2],[BX+3.4,10.2],[BX+3.4,0]], M.alu, brake).position.y = AXIS_Y; // finned front plate
+  const fins = new THREE.Group(); fins.position.set(BX+1.6, AXIS_Y, 0); brake.add(fins);
+  for (let i=0;i<16;i++){ const a=i/16*Math.PI*2; const f = box(1.3, 6.2, 0.45, M.alu, fins); f.position.set(0, Math.cos(a)*6.4, Math.sin(a)*6.4); f.rotation.x = -a; }
+  latheX([[BX+3.4,0],[BX+3.4,11.0],[BX+3.9,11.6],[BX+11.4,11.6],[BX+11.9,11.0],[BX+11.9,0]], M.white, brake).position.y = AXIS_Y;
+  const groove = sh(new THREE.Mesh(new THREE.TorusGeometry(11.62, 0.08, 6, 96), M.blackM)); groove.rotation.y = Math.PI/2; groove.position.set(BX+7.6, AXIS_Y, 0); brake.add(groove);
+  latheX([[BX+11.9,0],[BX+11.9,11.8],[BX+12.5,11.8],[BX+12.5,0]], M.alu, brake).position.y = AXIS_Y;
+  const fan = rbox(3, 12.4, 12.4, 1.0, M.black, brake); fan.position.set(BX+14.1, AXIS_Y, 0);
+  const blades = new THREE.Group(); blades.position.set(BX+15.4, AXIS_Y, 0); brake.add(blades); brake.userData.blades = blades;
+  for (let i=0;i<7;i++){ const p = new THREE.Group(); p.rotation.x = i/7*Math.PI*2; const b = box(0.25, 4.6, 1.9, M.blackM, p); b.position.y = 3.0; b.rotation.y = 0.5; blades.add(p); }
+  [1.8,3.6,5.2].forEach(r => { const ring = sh(new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 6, 48), M.steel)); ring.rotation.y = Math.PI/2; ring.position.set(BX+15.8, AXIS_Y, 0); brake.add(ring); });
+  [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([a,b])=> bolt(brake, BX+15.7, AXIS_Y+a*5.3, b*5.3, 'x', 0.4, 0.3));
+  const plugR = cylX(0.6,0.6,-0.2,0.2,M.red,brake,0,0,16); plugR.rotation.y = Math.PI/2; plugR.position.set(BX+5, AXIS_Y-8, 8.1);
+  // L brackets
+  [-7.2, 7.2].forEach(z => {
+    const v = box(4.2, 9.5, 0.45, M.galv, brake); v.position.set(BX+7.6, BASE_Y+0.8+4.75, z);
+    const f = box(4.2, 0.45, 3.2, M.galv, brake); f.position.set(BX+7.6, BASE_Y+1.0, z + (z>0? 1.4 : -1.4));
+    bolt(brake, BX+7.6, BASE_Y+1.5, z + (z>0? 2.3 : -2.3), 'y', 0.55, 0.6);
+  });
+  const lab = decal(TEX.brake, 6, 3, brake); lab.position.set(BX+7.6, AXIS_Y+11.62, 0); lab.rotation.set(-Math.PI/2, 0, Math.PI/2);
+  tube([[BX+15, AXIS_Y-4, 5],[BX+17, AXIS_Y-8, 9],[BX+18, 3, 14],[BX+20, 0.6, 22]], 0.25, M.red, brake);
+})();
+
+/* ---------- sensors on the rig ---------- */
+const mic = part('mic');
+(function(){
+  const bx = -31, bz = 17;
+  const clamp = rbox(3, 3.4, 3.4, 0.5, M.black, mic); clamp.position.set(bx, 2.6, bz+1);
+  cylBetween([bx, 4, bz+1],[bx, 30, bz+1], 0.62, M.alu, mic);
+  const knob = rbox(2.6, 2.6, 2.6, 0.6, M.black, mic); knob.position.set(bx, 30.5, bz+1);
+  tube([[bx, 31, bz+1],[bx+1, 37, bz-2],[bx+4, 40, bz-9],[bx+8, 38, bz-15],[bx+10.5, 33.5, bz-17.5]], 0.62, M.black, mic);
+  const holder = cylBetween([bx+10.5, 33.5, bz-17.5],[bx+11.3, 30.6, bz-17.8], 0.95, M.red, mic);
+  cylBetween([bx+11.3, 30.6, bz-17.8],[bx+12.6, 26.2, bz-18.0], 0.55, M.steel, mic, 24);
+  tube([[bx+10.5, 33.5, bz-17.6],[bx+6, 36, bz-14],[bx+1, 33, bz-6],[bx-1, 20, bz+3],[bx-3, 0.6, bz+8]], 0.13, M.cableW, mic);
+})();
+const accel = part('accel');
+(function(){
+  const s = rbox(1.7, 1.7, 1.1, 0.25, M.steel, accel); s.position.set(-14.6, AXIS_Y+1.6, 8.0); s.rotation.y = 0.32;
+  tube([[-14.4, AXIS_Y+0.8, 8.6],[-14, AXIS_Y-4, 9.8],[-13.6, 7, 10.6],[-13, 4.6, 12],[-12, 4.4, 17],[-12, 2, 21],[-12, 0.4, 26]], 0.12, M.cable, accel);
+})();
+
+/* ---------- servo drive + DAQ on the table ---------- */
+const drive = part('drive');
+(function(){
+  const X = -92, Z = -24;
+  const body = rbox(6.6, 15.6, 13.6, 0.5, M.blackM, drive); body.position.set(X, 7.8, Z);
+  for (let i=0;i<9;i++){ const f = box(1.2, 14, 0.25, M.alu, drive); f.position.set(X-3.9, 7.6, Z - 5.4 + i*1.35); }
+  const front = box(6.4, 3.2, 0.3, M.blue, drive); front.position.set(X, 13.8, Z+6.85);
+  const lab = decal(TEX.drive, 5.4, 4.2, drive); lab.position.set(X+3.32, 8.8, Z+1.5); lab.rotation.y = Math.PI/2;
+  for (let i=0;i<7;i++){ const t = box(0.6, 0.6, 0.4, M.steel, drive); t.position.set(X-1.6+i*0.55, 15.7, Z+5.8); }
+  tube([[X-1, 15.8, Z+5.6],[X+1, 19, Z+9],[X+8, 6, Z+18],[-82, 1, -6]], 0.12, M.yellow, drive);
+  const psu = rbox(9, 3.6, 5.6, 0.4, M.black, drive); psu.position.set(X+11, 1.8, Z-4);
+})();
+const pico = part('pico');
+const PX = -12, PZ = -40;
+(function(){
+  const g = new THREE.Group(); g.position.set(PX, 0, PZ); g.rotation.y = 0.12; pico.add(g); pico.userData.inner = g;
+  const body = rbox(19, 3.6, 16.2, 0.8, M.picoB, g); body.position.set(0, 2.2, 0);
+  [-1,1].forEach(s => { const bump = rbox(20.4, 4.4, 2.2, 0.9, M.picoG, g); bump.position.set(0, 2.3, s*8.4); });
+  const top = decal(TEX.pico, 17.6, 10.6, g, 0.5); top.rotation.x = -Math.PI/2; top.position.set(0, 4.03, 0);
+  const label = ['A','B','C','D','E','F','G','H'];
+  for (let i=0;i<8;i++){
+    const x = -8.2 + i*2.35;
+    const bnc = cylBetween([x, 2.3, 9.4],[x, 2.3, 11.2], 0.55, M.steel, g, 16);
+    if (i<4){ // TA487 IEPE conditioners
+      const t = rbox(1.7, 1.7, 4.8, 0.3, M.navy, g); t.position.set(x, 2.3, 13.8);
+      const tag = box(1.72, 1.2, 2, M.white, g); tag.position.set(x, 2.3, 14.6); tag.scale.set(1.01,1.01,1);
+      tube([[x, 3.2, 12.8],[x+0.3, 3.9, 14.6],[x+1, 0.6, 18],[x+3, 0.3, 24]], 0.12, M.cable, g);
+    } else {   // green terminal adapters (torque/speed/CD33/IL065)
+      const t = rbox(1.5, 1.5, 2.6, 0.2, M.black, g); t.position.set(x, 2.3, 12.6);
+      const gr = rbox(1.5, 1.1, 1.1, 0.15, M.green, g); gr.position.set(x, 2.1, 14.4);
+    }
+  }
+  const usb = cylBetween([0, 2.4, -8.4],[0, 2.4, -11], 0.4, M.blue, g, 12);
+  tube([[0, 2.4, -11],[1, 1, -16],[8, 0.4, -24]], 0.22, M.blue, g);
+})();
+const lasers = part('lasers');
+(function(){
+  const il = rbox(3.6, 1.6, 2.2, 0.25, M.black, lasers); il.position.set(14, 0.8, -40); il.rotation.y = 0.3;
+  const ilTag = box(1.6, 0.05, 1.2, M.yellow, lasers); ilTag.position.set(14.6, 1.63, -40.2); ilTag.rotation.y = 0.3;
+  const cd = rbox(2.6, 1.6, 3.6, 0.3, M.black, lasers); cd.position.set(22, 0.8, -36); cd.rotation.y = -0.2;
+  const amp = rbox(5, 1.8, 2.4, 0.3, M.black, lasers); amp.position.set(28, 0.9, -44);
+  tube([[14, 0.8, -41],[10, 0.5, -46],[2, 0.5, -44],[-4, 0.5, -30]], 0.15, M.cable, lasers);
+  tube([[22, 0.8, -38],[18, 0.5, -48],[4, 0.5, -48],[-2, 0.5, -30]], 0.15, M.cable, lasers);
+})();
+
+/* ---------- HMI: IDEC HG4G-CJT22MF-B on a monitor arm ---------- */
+const hmi = part('hmi');
+const HMI = {X:-86, Y:40, Z:-54, RY:0.3, TILT:-0.12};
+const hmiCv = document.createElement('canvas'); hmiCv.width = 800; hmiCv.height = 600;
+const hmiCtx = hmiCv.getContext('2d');
+const hmiTex = new THREE.CanvasTexture(hmiCv); hmiTex.encoding = THREE.sRGBEncoding; hmiTex.anisotropy = 8;
+(function(){
+  const {X, Y, Z, RY, TILT} = HMI;
+  const PX0 = X - 16, PZ0 = Z - 20;                       // clamp position at the table edge
+  const clamp = rbox(6, 3, 8, 0.5, M.black, hmi); clamp.position.set(PX0, 1.5, PZ0);
+  const pole = cylBetween([PX0, 0, PZ0], [PX0, 30, PZ0], 1.6, M.black, hmi, 24);
+  const elbow = cylBetween([PX0, 30, PZ0], [X - 4, Y - 2, Z - 7], 1.5, M.blackM, hmi, 20);
+  const g = new THREE.Group(); g.position.set(X, Y, Z); g.rotation.set(TILT, RY, 0, 'YXZ'); hmi.add(g);
+  const mount = cylBetween([0, 0, -9], [0, 0, -4.4], 2.2, M.black, g, 24);
+  const back = rbox(28, 21, 5.2, 0.8, M.white, g); back.position.set(0, 0, -2.4);
+  for (let i=0;i<10;i++){ const v = box(0.5, 4.5, 0.2, M.blackM, g); v.position.set(-11 + i*1.1, 6.5, -5.05); }
+  const bezel = rbox(32.4, 25.2, 1.4, 0.9, M.black, g); bezel.position.set(0, 0, 0.6);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(24.8, 18.6), new THREE.MeshBasicMaterial({map:hmiTex, toneMapped:false}));
+  scr.position.set(0, 0, 1.33); g.add(scr);
+  const logoTex = canvasTex(256, 48, (c,w,h)=>{ c.fillStyle='#1C1F22'; c.fillRect(0,0,w,h); txt(c,'IDEC  MICRO/I',w/2,32,22,'#C9CCC8','700','center'); });
+  const logo = decal(logoTex, 8, 1.5, g); logo.position.set(0, -11.2, 1.34);
+  tube([[0, -10, -4], [2, -16, -8], [-6, -26, -14], [-30, -33, -24]], 0.2, M.cable, g);   // Ethernet to edge PC
+})();
+function drawHMI(d){
+  const c = hmiCtx, W = 800, H = 600;
+  c.fillStyle = '#0F1A22'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#16232E'; c.fillRect(0, 0, W, 64);
+  txt(c, '風機齒輪箱 GB01　狀態監測', 24, 43, 30, '#FFFFFF', '700');
+  txt(c, d.mode === 'live' ? '● 即時' : '○ 模擬', W - 24, 43, 24, d.mode === 'live' ? '#5BD68A' : '#C9CCC8', '700', 'right');
+  const st = d.status, col = st === 'bad' ? '#C0392B' : (st === 'ok' ? '#2E8B57' : (st === 'stop' ? '#5E6873' : '#8A7A2E'));
+  c.fillStyle = col; c.beginPath(); c.roundRect ? c.roundRect(24, 84, W - 48, 118, 16) : c.rect(24, 84, W - 48, 118); c.fill();
+  txt(c, d.title, W / 2, 140, 46, '#FFFFFF', '800', 'center');
+  txt(c, d.sub || '', W / 2, 184, 22, '#F2F2F2', '500', 'center');
+  const tiles = [['轉速', d.rpm], ['振動 X', d.x], ['振動 Z', d.z], ['聲音', d.a]];
+  tiles.forEach((t, i) => {
+    const x = 24 + (i % 2) * 382, y = 224 + Math.floor(i / 2) * 152;
+    c.fillStyle = '#1C2B36'; c.fillRect(x, y, 370, 138);
+    txt(c, t[0], x + 20, y + 40, 24, '#9FB0BC', '600');
+    txt(c, t[1], x + 350, y + 112, 52, '#FFFFFF', '700', 'right');
+  });
+  txt(c, d.foot || '', 24, H - 22, 20, '#9FB0BC', '500');
+  hmiTex.needsUpdate = true;
+}
+
+/* ================= picking registry ================= */
+const pickables = [];
+Object.entries(PARTS).forEach(([k, g]) => { if (k==='frame') return; g.traverse(o => { if (o.isMesh){ o.userData.part = o.userData.part || k; pickables.push(o); } }); });
+scene.traverse(o => { if (o.isMesh && !o.userData.part && o.parent && o.parent.type === 'Group' && ROT.some(r=>r.obj===o.parent)){ o.userData.part='coupling'; pickables.push(o); } });
+internals.traverse(o => { if (o.isMesh && o.userData.part) pickables.push(o); });
+
+/* ================= info ================= */
+const INFO = {
+  motor:{n:'交流伺服馬達', d:'台達 ECM-B3M-C20807SS1，750 W、額定 3000 r/min、2.4 N·m。整個平台的動力來源。', t:'運轉條件：轉速'},
+  drive:{n:'伺服驅動器', d:'台達 ASD-B3-0721-L（750 W），控制馬達轉速。旁邊是 24 V 電源供應器。', t:'控制端'},
+  g1:{n:'減速機（利明 SHA-12）', d:'減速比 1/20，先把馬達轉速降下來，模擬風機低速端。', t:'輸出轉速 = 馬達 × 1/20'},
+  g2:{n:'增速齒輪箱（故障樣本位置）', d:'同軸式兩段增速：輸入軸 46T → 中間軸（ISG：38T＋30T）→ 輸出軸 9T（HSG），輸入、輸出軸在同一中心線，輸出軸由兩顆 HSB 軸承支撐。齒數依照片估計，總增速約 4 倍（論文寫 20.5，待核對）。勾選「透視」看內部。', t:'輸出轉速 ≈ 馬達 × 1/20 × 20.5'},
+  lsg:{n:'輸入齒輪（低速軸 46 齒）', d:'帶鍵槽的輸入軸，和輸出軸在同一中心線上（兩邊聯軸器是一直線），46 齒直齒輪在靠近開口的前層，咬合中間軸的 38 齒。', t:'增速第 1 段（約 1.2 倍）'},
+  isg:{n:'ISG 中間軸齒輪', d:'中間軸偏在左下方，前端軸承就是拆開時最先看到的那顆。前層 38 齒接收輸入，後層 30 齒斜齒輪帶動 HSG。Type I（崩裂）、Type III（腐蝕）的故障位置。', t:'故障位置'},
+  hsg:{n:'HSG 高速齒輪', d:'輸出軸前端 9 齒長斜齒小齒輪，從錐形端沿中心線插入，咬合中間軸後層的斜齒輪，轉速最高。Type I～V 都包含 HSG 的故障。', t:'故障位置（增速第 2 段約 3.3 倍）'},
+  hsb:{n:'HSB 高速軸承', d:'輸出軸上的兩顆深溝滾珠軸承，裝在錐形端蓋的軸承座內。Type II、Type IV 的軸承故障位置。', t:'故障位置'},
+  coupling:{n:'爪型聯軸器', d:'連接各段轉軸，紅色為彈性墊（星形墊）。', t:'—'},
+  torque:{n:'扭矩感測器', d:'軸上旋轉式扭矩感測器，藍色端標示 Measuring end，固定在不鏽鋼支架上，以 M12 接頭輸出訊號。', t:'PicoScope 通道 E（Torque）'},
+  brake:{n:'磁粉煞車', d:'DC 24 V。調整勵磁電流即可改變負載，用來組合不同運轉條件；後方為散熱風扇。', t:'運轉條件：負載'},
+  mic:{n:'麥克風（PCB ICP 前置放大）', d:'裝在鵝頸支架上，探頭對準增速齒輪箱上方，擷取運轉聲音。', t:'PicoScope 通道 A（經 TA487）'},
+  accel:{n:'加速度計', d:'三軸加速規，固定在增速齒輪箱正面、法蘭附近，量測 X／Y／Z 三方向振動。', t:'PicoScope 通道 B、C、D（經 TA487）'},
+  pico:{n:'PicoScope 4824A', d:'8 通道、12 bit、80 MS/s、256 MS 記憶體的 USB 示波器，作為資料擷取設備。A–D 接 TA487 IEPE 調理器，E–H 接扭矩、轉速與兩顆雷射位移感測器。', t:'子項一：邊緣擷取'},
+  hmi:{n:'人機介面 IDEC HG4G', d:'IDEC MICRO/I HG4G-CJT22MF-B，12.1 吋 800×600 觸控螢幕，24 V DC，裝在機台旁的螢幕支架上。作為現場操作面板，顯示轉速、振動、聲音與診斷結果，異常時在機台旁直接警示。規劃以網路線 Modbus TCP 向邊緣電腦讀取數值。', t:'子項三：現場人機介面'},
+  lasers:{n:'雷射位移感測器（尚未安裝）', d:'Optex CD33 與 Keyence IL-065（範圍 55–105 mm），目前放在桌上，量測對象與安裝位置待確認。', t:'PicoScope 通道 G、H'},
+};
+
+/* ================= HTML labels ================= */
+const LABELS = [
+  {k:'motor', p:[-72, AXIS_Y+6.5, 0]},
+  {k:'drive', p:[-92, 18, -24], c:'daq', txt:'伺服驅動器'},
+  {k:'g1', p:[-50, AXIS_Y+12.8, 0], txt:'減速機 1/20'},
+  {k:'g2', p:[-20, AXIS_Y+11.8, 0], txt:'增速齒輪箱'},
+  {k:'torque', p:[8.4, AXIS_Y+14, 0], txt:'扭矩感測器'},
+  {k:'brake', p:[BX+7.6, AXIS_Y+14, 0]},
+  {k:'mic', p:[-19, 41, 2], c:'sensor', txt:'麥克風'},
+  {k:'accel', p:[-13, AXIS_Y+3.5, 10], c:'sensor', txt:'加速度計'},
+  {k:'pico', p:[PX, 7, PZ], c:'daq', txt:'PicoScope 4824A'},
+  {k:'lasers', p:[20, 4, -40], c:'daq', txt:'雷射位移（未安裝）'},
+  {k:'hmi', p:[HMI.X, HMI.Y+15.5, HMI.Z], c:'daq', txt:'人機介面 HMI'},
+  {k:'lsg', p:[FRONT, AXIS_Y+4.0, 0.5], x:1, txt:'輸入 46T'},
+  {k:'isg', p:[REAR, AXIS_Y+B_Y-4.4, B_Z+1], x:1, txt:'ISG 38T＋30T'},
+  {k:'hsg', p:[REAR+0.6, AXIS_Y+2.6, 1.5], x:1, txt:'HSG 9T'},
+  {k:'hsb', p:[-13.7, AXIS_Y+3.1, 1], x:1, txt:'HSB'},
+];
+LABELS.forEach(L=>{
+  L.el = document.createElement('div');
+  L.el.className = 'lbl' + (L.c ? ' '+L.c : '');
+  L.el.textContent = L.txt || INFO[L.k].n;
+  L.v = new THREE.Vector3(...L.p);
+  labelLayer.appendChild(L.el);
+});
+
+/* ================= state ================= */
+const FAULTS = {
+  N:{txt:'正常運轉：各零件無異常。', parts:[]},
+  U:{txt:'狀態未標記：AI 判斷尚未接入，目前顯示即時監測數值。', parts:[]},
+  S:{txt:'機台停止中。', parts:[]},
+  1:{txt:'Type I：HSG 磨耗 ＋ ISG 崩裂', parts:['hsg','isg']},
+  2:{txt:'Type II：HSG 崩裂 ＋ HSB 軸承故障', parts:['hsg','hsb']},
+  3:{txt:'Type III：HSG 崩裂 ＋ ISG 腐蝕', parts:['hsg','isg']},
+  4:{txt:'Type IV：HSG 腐蝕 ＋ HSB 軸承故障', parts:['hsg','hsb']},
+  5:{txt:'Type V：HSG 腐蝕 ＋ ISG 斷齒', parts:['hsg','isg']},
+};
+let state = 'N';
+const isFault = () => !['N','U','S'].includes(state);
+const xray = document.getElementById('xray');
+const banner = document.getElementById('banner');
+const alarm = document.getElementById('alarm');
+const g2Housing = []; g2.traverse(o => { if (o.isMesh && !o.userData.decal) g2Housing.push({m:o, mat:o.material}); });
+const g2Decals = []; g2.traverse(o => { if (o.isMesh && o.userData.decal) g2Decals.push(o); });
+const ghost = new THREE.MeshStandardMaterial({color:C(0xC3C8BE), transparent:true, opacity:0.18, roughness:0.5, depthWrite:false});
+const ghostAlarm = new THREE.MeshStandardMaterial({color:C(0xF0B3A8), transparent:true, opacity:0.26, roughness:0.5, depthWrite:false, emissive:C(0xC0392B), emissiveIntensity:0.3});
+
+function applyState(){
+  const f = FAULTS[state], faulty = isFault();
+  banner.classList.toggle('unk', state === 'U' || state === 'S');
+  banner.textContent = (faulty ? '異常：' : '') + f.txt;
+  banner.classList.toggle('bad', faulty);
+  alarm.style.display = faulty ? 'block' : 'none';
+  alarm.textContent = '⚠ 異常警示：' + f.txt.split('：')[0];
+  if (faulty) xray.checked = true;
+  const see = xray.checked;
+  internals.visible = see;
+  g2Housing.forEach(h => { h.m.material = see ? (faulty ? ghostAlarm : ghost) : h.mat; h.m.castShadow = !see; });
+  g2Decals.forEach(d => d.visible = !see);
+  ['isg','hsg','hsb'].forEach(k => {
+    const bad = f.parts.includes(k);
+    GM[k].emissive = C(bad ? 0xD0281A : 0x000000);
+    GM[k].emissiveIntensity = bad ? 1.2 : 0;
+  });
+  LABELS.forEach(L => L.el.classList.toggle('fault', f.parts.includes(L.k) || (faulty && L.k === 'g2')));
+}
+function markStatus(s){ document.querySelectorAll('#status button').forEach(x => x.classList.toggle('on', x.dataset.s === s)); }
+document.querySelectorAll('#status button').forEach(b => b.addEventListener('click', () => {
+  if (mode === 'live') setMode('sim');          // 手動選故障 = 切到模擬展示
+  markStatus(b.dataset.s); state = b.dataset.s; applyState();
+}));
+xray.addEventListener('change', applyState);
+const rpmEl = document.getElementById('rpm'), loadEl = document.getElementById('load');
+rpmEl.addEventListener('input', () => document.getElementById('rpmV').textContent = rpmEl.value + ' rpm');
+loadEl.addEventListener('input', () => document.getElementById('loadV').textContent = loadEl.value + ' %');
+
+/* ================= camera views ================= */
+const VIEWS = {
+  hmi:  {p:[HMI.X+Math.sin(HMI.RY)*62, HMI.Y+12, HMI.Z+Math.cos(HMI.RY)*62], t:[HMI.X, HMI.Y, HMI.Z]},
+  all:  {p:[-100, 128, 224], t:[-40, 10, -12]},
+  gear: {p:[-2, 36, 58],  t:[-18, 13, 0]},
+  daq:  {p:[30, 62, 18],   t:[-4, 0, -38]},
+};
+let tween = null;
+function goView(name, instant){
+  const v = VIEWS[name];
+  if (instant){ camera.position.set(...v.p); controls.target.set(...v.t); controls.update(); return; }
+  tween = {t:0, p0:camera.position.clone(), t0:controls.target.clone(), p1:new THREE.Vector3(...v.p), t1:new THREE.Vector3(...v.t)};
+}
+document.querySelectorAll('.views button[data-v]').forEach(b => b.addEventListener('click', () => goView(b.dataset.v)));
+goView('all', true);
+
+/* ================= picking ================= */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let downPos = null;
+renderer.domElement.addEventListener('pointerdown', e => downPos = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downPos || Math.hypot(e.clientX-downPos[0], e.clientY-downPos[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(pickables.filter(isShown), false);
+  const hit = hits.find(h => !(xray.checked && h.object.material === ghost || h.object.material === ghostAlarm));
+  select(hit ? hit.object.userData.part : null);
+});
+function isShown(o){ let p = o; while (p){ if (!p.visible) return false; p = p.parent; } return true; }
+function select(k){
+  const el = document.getElementById('info');
+  if (!k || !INFO[k]){ el.innerHTML = '點擊 3D 模型上的零件。'; return; }
+  const i = INFO[k];
+  el.innerHTML = '<b>'+i.n+'</b><br>'+i.d+'<br><span class="tag">'+i.t+'</span>';
+}
+
+/* ================= channel panel (simulated) ================= */
+const CH = [
+  {id:'A', c:'#2B6CB0', n:'麥克風', s:'聲壓（經 TA487）', u:'dB', base:0.08, vib:1},
+  {id:'B', c:'#2B6CB0', n:'振動 X 軸', s:'加速規（經 TA487）', u:'g', base:0.42, vib:1, key:'x'},
+  {id:'C', c:'#2B6CB0', n:'振動 Y 軸', s:'加速規（經 TA487）', u:'g', base:0.31, vib:1, key:'y'},
+  {id:'D', c:'#2B6CB0', n:'振動 Z 軸', s:'加速規（經 TA487）', u:'g', base:0.55, vib:1, key:'z'},
+  {id:'E', c:'#286E62', n:'Torque', s:'扭矩', u:'N·m'},
+  {id:'F', c:'#286E62', n:'Speed', s:'轉速', u:'rpm'},
+  {id:'G', c:'#A8471B', n:'CD33', s:'雷射位移・未安裝', u:'mm', off:1},
+  {id:'H', c:'#A8471B', n:'IL065', s:'雷射位移・未安裝', u:'mm', off:1},
+];
+const chWrap = document.getElementById('channels');
+CH.forEach(ch => {
+  const row = document.createElement('div'); row.className = 'ch';
+  row.innerHTML = '<div class="id" style="background:'+ch.c+'">'+ch.id+'</div><div class="nm">'+ch.n+'<br><small>'+ch.s+'</small></div><div class="val">—</div><canvas width="240" height="52"></canvas>';
+  chWrap.appendChild(row);
+  ch.row = row; ch.val = row.querySelector('.val'); ch.cv = row.querySelector('canvas'); ch.ctx = ch.cv.getContext('2d'); ch.hist = [];
+});
+function drawChannel(ch, v, txtv, hot){
+  ch.hist.push(v); if (ch.hist.length > 80) ch.hist.shift();
+  ch.val.textContent = txtv;
+  ch.row.classList.toggle('hot', hot);
+  const c = ch.ctx, W = ch.cv.width, H = ch.cv.height;
+  c.clearRect(0,0,W,H);
+  const lo = ch.live ? Math.min(...ch.hist) : 0, mx = Math.max(...ch.hist, 1e-6);
+  const span = (mx - lo) || 1e-6;
+  c.strokeStyle = ch.off ? '#C9CCC8' : (hot ? '#C0392B' : ch.c); c.lineWidth = 2; c.beginPath();
+  ch.hist.forEach((h,i) => { const x = i/Math.max(ch.hist.length-1,1)*W, y = H - (ch.off ? 0.5 : (h-lo)/span*0.85+0.05)*(H-6) - 3; i ? c.lineTo(x,y) : c.moveTo(x,y); });
+  c.stroke();
+}
+let lastHmi = 0;
+function simulate(t){
+  if (mode !== 'sim') return;
+  const rpm = +rpmEl.value, load = +loadEl.value/100, faulty = isFault(), run = rpm > 0 ? 1 : 0;
+  CH.forEach(ch => {
+    let v;
+    if (ch.off) v = 0;
+    else if (ch.id === 'E') v = run*(0.4 + 2.0*load) + (Math.random()-0.5)*0.05*run;
+    else if (ch.id === 'F') v = rpm*K2 + (Math.random()-0.5)*4*run;
+    else {
+      const k = rpm/1200, fault = (faulty && ch.vib) ? 1.8 + 0.6*Math.sin(t*0.004) : 1;
+      v = run*ch.base*(0.4+0.6*k)*fault*(1+(Math.random()-0.5)*0.18)*(1+0.3*load);
+    }
+    const dec = ch.u === 'rpm' ? 0 : (ch.u === 'N·m' ? 2 : 3);
+    if (ch.id === 'A') v = v > 0 ? 20 * Math.log10(v / 20e-6) : 0;
+    ch.simV = v;
+    drawChannel(ch, v, ch.off ? '未接' : v.toFixed(ch.id === 'A' ? 1 : dec) + ' ' + ch.u, faulty && !!ch.vib);
+  });
+  if (t - lastHmi > 1000){
+    lastHmi = t;
+    const f = FAULTS[state];
+    drawHMI({mode:'sim', status: faulty ? 'bad' : (rpm > 0 ? 'ok' : 'stop'),
+      title: faulty ? '異常　' + f.txt.split('：')[0] : (rpm > 0 ? '正常運轉' : '停止'),
+      sub: faulty ? f.txt.split('：')[1] : '模擬展示資料',
+      rpm: rpm + ' rpm', x: CH[1].simV.toFixed(2) + ' g', z: CH[3].simV.toFixed(2) + ' g', a: CH[0].simV.toFixed(1) + ' dB',
+      foot: 'IDEC HG4G　模擬展示'});
+  }
+}
+
+/* ================= live data via MQTT over WebSocket ================= */
+let mode = 'live';
+const BROKER_WS = 'wss://broker.hivemq.com:8884/mqtt';
+const connEl = document.getElementById('conn');
+let live = null, liveAt = 0, mqttOk = false;
+const STATE_MAP = {normal:'N', type1:'1', type2:'2', type3:'3', type4:'4', type5:'5', typei:'1', typeii:'2', typeiii:'3', typeiv:'4', typev:'5'};
+function setConn(cls, text){ connEl.className = 'conn' + (cls ? ' ' + cls : ''); connEl.textContent = text; }
+function setMode(m){
+  mode = m;
+  document.querySelectorAll('#src button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.getElementById('chTitle').textContent = 'PicoScope 4824A · 8 通道（' + (m === 'live' ? '即時' : '模擬') + '）';
+  document.getElementById('chNote').style.display = m === 'live' ? '' : 'none';
+  rpmEl.disabled = loadEl.disabled = (m === 'live');
+  CH.forEach(ch => { ch.hist = []; ch.live = (m === 'live'); });
+  if (m === 'live'){ state = 'U'; markStatus(''); applyState(); if (live) showLive(live); else waitingLive(); }
+  else { state = 'N'; markStatus('N'); applyState(); setConn('', '模擬展示中：數值為程式產生，可手動切換故障類型與轉速。'); }
+}
+document.querySelectorAll('#src button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+function waitingLive(){
+  CH.forEach(ch => drawChannel(ch, 0, ch.off ? '未接' : '—', false));
+  drawHMI({mode:'live', status:'unk', title:'等待機台資料…', sub:'請在筆電執行 DAQ5_hmi.py', rpm:'—', x:'—', z:'—', a:'—', foot:'IDEC HG4G　' + BROKER_WS.replace('wss://','')});
+}
+function rpmFromPacket(p){
+  if (p.speed_v < 0.3) return 0;                        // 停機時轉速電壓約 0.16 V
+  return Math.max(0, Math.round((p.speed_v - 0.164) / 0.000929));   // 11/18 校正，12/16 實測誤差約 1%
+}
+function showLive(p){
+  const rpm = rpmFromPacket(p), stopped = rpm === 0;
+  rpmEl.value = Math.min(rpm, 3000);
+  document.getElementById('rpmV').textContent = stopped ? '停止' : rpm + ' rpm';
+  const key = String(p.state || '').toLowerCase().replace(/\s|_/g, '');
+  state = stopped ? 'S' : (STATE_MAP[key] || 'U');
+  markStatus(['S','U'].includes(state) ? '' : state); applyState();
+  const faulty = isFault();
+  const v = p.vib_rms || {};
+  const pa = (p.audio_rms || 0) / 0.050, spl = pa > 0 ? 20 * Math.log10(pa / 20e-6) : 0;
+  const g = k => (v[k] || 0) / 0.100;
+  const tq = p.torque_nm ?? (p.torque_v || 0) * 2.0;
+  const vals = {A:[spl, spl.toFixed(1) + ' dB'], B:[g('x'), g('x').toFixed(3) + ' g'], C:[g('y'), g('y').toFixed(3) + ' g'], D:[g('z'), g('z').toFixed(3) + ' g'], E:[tq, tq.toFixed(2) + ' N·m'], F:[rpm, rpm + ' rpm']};
+  CH.forEach(ch => {
+    if (ch.off){ drawChannel(ch, 0, '未接', false); return; }
+    const x = vals[ch.id];
+    drawChannel(ch, x[0], x[1], faulty && !!ch.vib);
+  });
+  const f = FAULTS[state];
+  const t = new Date(p.ts || Date.now());
+  const hhmm = t.toLocaleTimeString('zh-TW', {hour12:false});
+  drawHMI({mode:'live', status: faulty ? 'bad' : (stopped ? 'stop' : (state === 'N' ? 'ok' : 'unk')),
+    title: faulty ? '異常　' + f.txt.split('：')[0] : (stopped ? '機台停止' : (state === 'N' ? '正常運轉' : '運轉中')),
+    sub: faulty ? f.txt.split('：')[1] : (p.sensor_ok === false ? '⚠ 感測器超量程：' + (p.overflow || []).join('、') : (state === 'U' ? 'AI 判斷尚未接入' : '')),
+    rpm: stopped ? '0 rpm' : rpm + ' rpm', x: g('x').toFixed(3) + ' g', z: g('z').toFixed(3) + ' g', a: spl.toFixed(1) + ' dB',
+    foot: '更新 ' + hhmm + '　seq ' + p.seq + '　' + (p.device || '')});
+}
+function liveTick(){
+  if (mode !== 'live') return;
+  if (!mqttOk){ return; }
+  if (!live){ setConn('warn', '已連上 ' + BROKER_WS.replace('wss://','') + '，等待機台資料（請在筆電執行 DAQ5_hmi.py）…'); return; }
+  const age = (Date.now() - liveAt) / 1000;
+  const t = new Date(liveAt).toLocaleTimeString('zh-TW', {hour12:false});
+  if (age > 35) setConn('warn', '超過 ' + Math.round(age) + ' 秒沒有新資料（最後 ' + t + '）：邊緣端可能已停止。');
+  else setConn('ok', '● 即時連線中　最後更新 ' + t + '（seq ' + live.seq + '，' + Math.round(age) + ' 秒前）');
+}
+setInterval(liveTick, 1000);
+let mqttReady = false;
+try { if (window.mqtt && !/claude/.test(location.hostname)){
+  const cli = mqtt.connect(BROKER_WS, {clientId:'web-' + Math.random().toString(16).slice(2, 10), reconnectPeriod:3000, connectTimeout:8000});
+  cli.on('connect', () => { mqttOk = true; cli.subscribe('gearbox/+/feature', {qos:0}); liveTick(); });
+  cli.on('close', () => { mqttOk = false; if (mode === 'live') setConn('warn', '與 MQTT 伺服器斷線，自動重連中…'); });
+  cli.on('error', e => { if (mode === 'live') setConn('warn', '連線錯誤：' + e.message); });
+  setTimeout(() => { if (!mqttOk && mode === 'live'){ setMode('sim'); setConn('warn', '這個環境連不到 MQTT 伺服器（例如網路擋住，或在 claude.ai 預覽中），已改為模擬展示。放到自己的網站或電腦上開啟即可看即時資料。'); } }, 10000);
+  cli.on('message', (topic, msg) => {
+    let p; try { p = JSON.parse(msg.toString()); } catch (e) { return; }
+    if (!('speed_v' in p)) return;                    // 只接受 DAQ 程式的封包
+    live = p; liveAt = Date.now();
+    if (mode === 'live'){ showLive(p); liveTick(); }
+  });
+  mqttReady = true;
+} } catch (e) { mqttReady = false; }
+if (!mqttReady){
+  setConn('warn', '這個環境無法連 MQTT（例如 claude.ai 網頁），顯示模擬展示。');
+}
+
+/* ================= loop ================= */
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = w+'px'; renderer.domElement.style.height = h+'px';
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+const showLbl = document.getElementById('showLbl');
+const VIS = 0.12;   // visual speed scale (real speeds would strobe)
+let last = performance.now(), lastSim = 0, lastOcc = 0;
+const allMeshes = pickables.filter(o => o.geometry.type !== 'TubeGeometry' && !o.userData.decal);
+const occRay = new THREE.Raycaster();
+function updateOcclusion(){
+  const cand = allMeshes.filter(o => isShown(o) && !(o.material === ghost || o.material === ghostAlarm));
+  LABELS.forEach(L => {
+    const dir = L.v.clone().sub(camera.position); const dist = dir.length(); dir.normalize();
+    occRay.set(camera.position, dir); occRay.far = dist - 1.2;
+    const hit = occRay.intersectObjects(cand, false)[0];
+    L.hidden = !!(hit && hit.object.userData.part !== L.k);
+  });
+}
+const tmp = new THREE.Vector3();
+function loop(now){
+  requestAnimationFrame(loop);
+  try { frameStep(now); } catch (e) { const b=document.getElementById('errbox'); b.style.display='block'; b.textContent='繪圖錯誤：'+e.message; }
+}
+function frameStep(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  const w = Math.min(+rpmEl.value, 3000)/60*2*Math.PI*dt*VIS;   // visual speed capped so parts do not strobe
+  ROT.forEach(r => r.obj.rotation.x += w * Math.max(r.k, 0.25));
+  if (brake.userData.blades) brake.userData.blades.rotation.x += 0.35;
+  if (internals.visible){ const wi = w*0.6; inGrp.rotation.x += wi; cGrp.rotation.x -= wi*UP1; outGrp.rotation.x += wi*UP1*UP2; }
+  if (isFault()) ghostAlarm.emissiveIntensity = 0.2 + 0.3*(0.5+0.5*Math.sin(now*0.006));
+  if (tween){
+    tween.t = Math.min(1, tween.t + dt/0.9);
+    const e = tween.t<0.5 ? 2*tween.t*tween.t : 1-Math.pow(-2*tween.t+2,2)/2;
+    camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e);
+    if (tween.t >= 1) tween = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if (now - lastOcc > 300){ updateOcclusion(); lastOcc = now; }
+  LABELS.forEach(L => {
+    let show = showLbl.checked && (!L.x || internals.visible) && !L.hidden;
+    tmp.copy(L.v).project(camera);
+    if (tmp.z > 1 || Math.abs(tmp.x) > 1.1 || Math.abs(tmp.y) > 1.1) show = false;
+    L.el.style.display = show ? 'block' : 'none';
+    if (show){ L.el.style.left = ((tmp.x+1)/2*W)+'px'; L.el.style.top = ((1-tmp.y)/2*H)+'px'; }
+  });
+}
+setInterval(() => { try { simulate(performance.now()); } catch (e) {} }, 150);
+if (window.ResizeObserver){ const stageRO = new ResizeObserver(resize); stageRO.observe(stage); }
+applyState();
+setMode(mqttReady ? 'live' : 'sim');
+window.twin = {goView, setMode, injectLive: p => { live = p; liveAt = Date.now(); mqttOk = true; if (mode === 'live'){ showLive(p); liveTick(); } }};
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
