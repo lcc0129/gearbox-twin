@@ -122,6 +122,12 @@
     <h2 id="trendTitle">趨勢（開啟網頁後，最近 30 分鐘）</h2>
     <canvas id="trend" width="520" height="230" style="width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px"></canvas>
     <p class="note" style="margin-top:6px">藍線：振動 X（g）；紅線：異常分數（虛線為門檻）。網頁只保存開啟後收到的資料，重新整理會清空。</p>
+    <h2 id="waveTitle">即時波形（每次擷取的前 0.1 秒）</h2>
+    <canvas id="wave" width="520" height="260" style="width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px"></canvas>
+    <p class="note" style="margin-top:6px">由上到下：麥克風（Pa）、振動 X／Y／Z（g）。每 2 秒更新一次。</p>
+    <h2 id="specTitle">即時頻譜（振動 X，0～2000 Hz）</h2>
+    <canvas id="spec" width="520" height="220" style="width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px"></canvas>
+    <p class="note" style="margin-top:6px">每次擷取 1 秒做 FFT；灰色虛線為軸轉頻（轉速 ÷ 60）與其倍頻，用來對照故障特徵頻率。</p>
     <p class="note" id="chNote">即時模式：網頁直接以 MQTT（WebSocket）訂閱 gearbox/+/feature，數值為筆電 DAQ5_hmi.py 每次擷取 1 秒算出的結果，已換算成 g、dB、N·m、rpm，與現場人機介面相同。A＝麥克風，B／C／D＝X／Y／Z 軸加速規；G、H 雷射位移感測器尚未裝上機台。</p>
   </aside>
 </div>
@@ -988,6 +994,44 @@ function drawTrend(){
   const fmt = t => new Date(t).toLocaleTimeString('zh-TW', {hour12:false, hour:'2-digit', minute:'2-digit'});
   c.fillText(fmt(t0), L, H - 8); c.textAlign = 'right'; c.fillText(fmt(t1), W - R, H - 8); c.textAlign = 'left';
 }
+function drawWave(p){
+  const cv = document.getElementById('wave'); if (!cv || !p.wave) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, L = 56, R = 10, T = 6, B = 22;
+  c.clearRect(0, 0, W, H); c.font = '11px "Noto Sans TC", sans-serif';
+  const rows = [['m', '麥克風', 'Pa', '#7A4FB5'], ['x', '振動 X', 'g', '#2B6CB0'], ['y', '振動 Y', 'g', '#2F855A'], ['z', '振動 Z', 'g', '#B7791F']];
+  const rh = (H - T - B) / rows.length;
+  rows.forEach(([k, name, unit, col], i) => {
+    const d = p.wave[k] || []; if (d.length < 2) return;
+    const y0 = T + i * rh, mid = y0 + rh / 2, amp = Math.max(...d.map(Math.abs), 1e-6);
+    c.strokeStyle = '#E3E5E0'; c.lineWidth = 1; c.beginPath(); c.moveTo(L, mid); c.lineTo(W - R, mid); c.stroke();
+    c.strokeStyle = col; c.lineWidth = 1.2; c.beginPath();
+    d.forEach((v, j) => { const x = L + j / (d.length - 1) * (W - L - R), y = mid - v / amp * (rh / 2 - 3); j ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.stroke();
+    c.fillStyle = col; c.textAlign = 'right'; c.fillText(name, L - 6, mid - 2);
+    c.fillStyle = '#5E6873'; c.fillText('±' + (amp < 0.1 ? amp.toFixed(3) : amp.toFixed(2)) + ' ' + unit, L - 6, mid + 11);
+  });
+  c.fillStyle = '#5E6873'; c.textAlign = 'left'; c.fillText('0', L, H - 6); c.textAlign = 'right'; c.fillText('100 ms', W - R, H - 6); c.textAlign = 'left';
+}
+function drawSpec(p){
+  const cv = document.getElementById('spec'); if (!cv || !p.spec || !p.spec.x) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, L = 52, R = 10, T = 10, B = 24;
+  c.clearRect(0, 0, W, H); c.font = '11px "Noto Sans TC", sans-serif';
+  const a = p.spec.x.a, df = p.spec.x.df, fmax = a.length * df, amax = Math.max(...a, 1e-6) * 1.1;
+  const X = f => L + f / fmax * (W - L - R), Y = v => T + (1 - v / amax) * (H - T - B);
+  const v = p.speed_v || 0, rpm = v < 0.3 ? 0 : (v - 0.164) / 0.000929, f1 = rpm / 60;
+  c.strokeStyle = '#E3E5E0'; c.lineWidth = 1;
+  for (let f = 0; f <= fmax; f += 500){ c.beginPath(); c.moveTo(X(f), T); c.lineTo(X(f), H - B); c.stroke(); }
+  if (f1 > 1){ c.setLineDash([3, 4]); c.strokeStyle = '#9AA1A9';
+    for (let k = 1; k * f1 < fmax && k <= 10; k++){ c.beginPath(); c.moveTo(X(k * f1), T); c.lineTo(X(k * f1), H - B); c.stroke(); }
+    c.setLineDash([]); }
+  c.fillStyle = '#2B6CB0'; const bw = Math.max((W - L - R) / a.length, 1);
+  a.forEach((val, i) => { const x = X(i * df), y = Y(val); c.fillRect(x, y, bw, H - B - y); });
+  let im = 0; a.forEach((val, i) => { if (val > a[im]) im = i; });
+  c.fillStyle = '#14213D'; c.textAlign = 'left';
+  c.fillText('最大峰 ' + (im * df) + ' Hz，' + a[im].toFixed(3) + ' g' + (f1 > 1 ? '　轉頻 ' + f1.toFixed(1) + ' Hz' : ''), L + 4, T + 12);
+  c.fillStyle = '#5E6873'; c.textAlign = 'right'; c.fillText(amax.toFixed(3) + ' g', L - 4, T + 10); c.fillText('0', L - 4, H - B);
+  c.textAlign = 'center'; for (let f = 0; f <= fmax; f += 500) c.fillText(f + (f === fmax ? ' Hz' : ''), X(f), H - 7); c.textAlign = 'left';
+}
 function liveTick(){
   if (mode !== 'live') return;
   if (!mqttOk){ return; }
@@ -1009,6 +1053,7 @@ try { if (window.mqtt && !/claude/.test(location.hostname)){
     let p; try { p = JSON.parse(msg.toString()); } catch (e) { return; }
     if (!('speed_v' in p)) return;                    // 只接受 DAQ 程式的封包
     live = p; liveAt = Date.now(); pushTrend(p);
+    if (p.wave) { try { drawWave(p); drawSpec(p); } catch (e) {} }
     if (mode === 'live'){ showLive(p); liveTick(); }
   });
   mqttReady = true;
